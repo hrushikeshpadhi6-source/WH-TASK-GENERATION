@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- DMS GUARD: login check + maintenance lock + online status -->
+<!-- DMS GUARD: login check + maintenance lock + activity log -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -27,7 +27,7 @@
     if(!u){ location.href='index.html'; return; }
     var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myName='';
     function check(){ if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing due to a promise time change. Please check back later.'); else unlock(); }
-    function ping(){ try{ db.collection('presence').doc(u.uid).set({name:u.displayName||myName||email.split('@')[0],email:email,tool:TOOL_LABEL,lastSeen:firebase.firestore.FieldValue.serverTimestamp(),at:Date.now(),online:document.visibilityState!=='hidden'},{merge:true}).catch(function(){}); }catch(e){} }
+    function ping(){}
     var logged=false;
     function logOpen(){ if(logged) return; logged=true; try{
       var ua=navigator.userAgent, dev=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Browser';
@@ -36,10 +36,9 @@
       new Image().src='https://script.google.com/macros/s/AKfycbwon0Yz0Lq7gkXs3KMAUGt0FUQxVPbPR-6_RoDdYQAeAObnL9VDYvloCzfkkcg9H5bsSw/exec?action=trackActivity&name='+encodeURIComponent(nm)+'&tool='+encodeURIComponent(TOOL_LABEL)+'&action='+encodeURIComponent('Opened')+'&ts='+encodeURIComponent(new Date().toISOString())+'&device='+encodeURIComponent(dev);
     }catch(e){} }
     db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
-    db.collection('app_settings').doc('tool_visibility').onSnapshot(function(d){ hidden=(d.exists&&Array.isArray(d.data().hidden))?d.data().hidden:[]; try{ localStorage.setItem('dms_hidden_tools',JSON.stringify(hidden)); }catch(e){} check(); },function(){ unlock(); });
-    if(beat) clearInterval(beat); beat=setInterval(ping,60000);
-    document.addEventListener('visibilitychange',ping);
-    window.addEventListener('pagehide',function(){ try{ db.collection('presence').doc(u.uid).set({online:false,at:Date.now()},{merge:true}); }catch(e){} });
+    db.collection('app_settings').doc('tool_visibility').get().then(function(d){ hidden=(d.exists&&Array.isArray(d.data().hidden))?d.data().hidden:[]; try{ localStorage.setItem('dms_hidden_tools',JSON.stringify(hidden)); }catch(e){} check(); }).catch(function(){ unlock(); });
+    
+    
   });
 })();
 </script>

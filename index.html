@@ -17594,11 +17594,13 @@ function _dmsScheduleMidnightLogout() {
 }
 function authShowApp(displayName) {
   // A session from a previous calendar day is never valid — bounce to login.
-  if (_dmsIsSessionStale()) {
+  // A brand-new sign-in (typed email + password) always starts a fresh day.
+  if (_dmsIsSessionStale() && !window._dmsFreshLogin) {
     try { localStorage.removeItem(DMS_SESSION_DATE_KEY); } catch(e) {}
     authLogout();
     return;
   }
+  window._dmsFreshLogin = false;
   _dmsMarkSessionToday();
   _dmsScheduleMidnightLogout();
   document.getElementById('login-overlay').style.display = 'none';
@@ -17705,18 +17707,21 @@ async function _gateUser(user) {
   // The admin account is always allowed straight in.
   if (emailLc === ADMIN_EMAIL) {
     try {
-      await fbDB.collection('users').doc(user.uid).set({
+      fbDB.collection('users').doc(user.uid).set({
         name: user.displayName || 'Administrator', email: emailLc,
         status: 'approved', role: 'admin',
         lastLogin: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
+      }, { merge: true }).catch(function(){});
     } catch(e){}
     authShowApp(user.displayName || 'Administrator');
     return;
   }
   var data = null, readOk = true, docFound = false;
   try {
-    var doc = await fbDB.collection('users').doc(user.uid).get();
+    var doc = await Promise.race([
+      fbDB.collection('users').doc(user.uid).get(),
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('status check timeout')); }, 6000); })
+    ]);
     docFound = doc.exists;
     if (doc.exists) data = doc.data();
   } catch(e) { readOk = false; console.warn('Status check failed:', e); }
@@ -22654,98 +22659,5 @@ window.FVA=(function(){
 })();
 </script>
 
-<!-- WHO'S ONLINE (presence) -->
-<style>
-#online-btn{position:fixed;top:11px;right:430px;z-index:10001;display:none;align-items:center;gap:7px;height:36px;padding:0 13px 0 10px;border-radius:20px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.12);color:#10B981;font:700 13px 'Syne',sans-serif;cursor:pointer;white-space:nowrap}
-#online-btn:hover{background:rgba(16,185,129,.22)}
-#online-btn .ob-dot{width:9px;height:9px;border-radius:50%;background:#10B981;box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:obPulse 1.8s infinite}
-@keyframes obPulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
-#online-panel{position:fixed;z-index:10002;width:300px;max-height:420px;display:none;flex-direction:column;background:#1a1928;border:1px solid #2e2c45;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden;font-family:'Syne',sans-serif;color:#e8e6ff}
-#online-panel .op-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #2e2c45;font-weight:800;font-size:14px}
-#online-panel .op-x{border:0;background:transparent;color:#8b8aad;font-size:18px;cursor:pointer;line-height:1}
-#online-panel .op-b{overflow:auto;padding:6px 0}
-#online-panel .op-s{padding:8px 14px 4px;font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#8b8aad}
-#online-panel .op-r{display:flex;align-items:center;gap:10px;padding:7px 14px}
-#online-panel .op-av{width:30px;height:30px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#2e2c45;color:#e8e6ff;position:relative}
-#online-panel .op-av i{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;border:2px solid #1a1928}
-#online-panel .op-n{font-size:13px;font-weight:700;line-height:1.2}
-#online-panel .op-m{font-size:11px;color:#8b8aad;font-family:'DM Mono',monospace}
-#online-panel .op-e{padding:18px 14px;text-align:center;font-size:12px;color:#8b8aad}
-[data-theme="light"] #online-panel{background:#fff;border-color:#e3e8f0;color:#16182c}
-[data-theme="light"] #online-panel .op-h{border-color:#e3e8f0}
-[data-theme="light"] #online-panel .op-av{background:#eef1f5;color:#16182c}
-[data-theme="light"] #online-panel .op-av i{border-color:#fff}
-@media(max-width:760px){#online-btn .ob-t{display:none}}
-@media print{#online-btn,#online-panel{display:none!important}}
-</style>
-<button id="online-btn" onclick="onlineToggle()" title="See who is online"><span class="ob-dot"></span><span class="ob-t">Online</span><b id="online-count">0</b></button>
-<div id="online-panel" role="dialog" aria-label="Who is online">
-  <div class="op-h"><span>🟢 Who's online</span><button class="op-x" onclick="onlineToggle(false)" aria-label="Close">×</button></div>
-  <div class="op-b" id="online-list"><div class="op-e">Loading…</div></div>
-</div>
-<script>
-// Presence: each signed-in user writes presence/{uid} every 60s while the home page is open.
-// "Online" = seen in the last 3 minutes; "Recently active" = last 60 minutes.
-(function(){
-  var ONLINE_MS=3*60*1000, RECENT_MS=60*60*1000, beat=null, unsub=null, rows=[], uidNow=null, denied=false, myName='', nameAsked=false;
-  function el(i){return document.getElementById(i);}
-  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-  function ago(ms){var s=Math.round(ms/1000);if(s<60)return 'just now';var m=Math.round(s/60);if(m<60)return m+' min ago';return Math.round(m/60)+' h ago';}
-  function ini(n){return String(n||'?').trim().split(/\s+/).slice(0,2).map(function(x){return x[0];}).join('').toUpperCase();}
-  function tsMs(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0);}
-  function ping(){
-    try{
-      if(!window.FIREBASE_READY||!window.fbAuth||!fbAuth.currentUser) return;
-      var u=fbAuth.currentUser, bn=((document.querySelector('#session-badge .sb-name')||{}).textContent||'').trim();
-      if(/^dms\s*pro$/i.test(bn)) bn='';
-      var nm=u.displayName||myName||bn||(u.email||'').split('@')[0];
-      if(!myName&&!u.displayName&&!nameAsked){ nameAsked=true; fbDB.collection('users').doc(u.uid).get().then(function(d){ if(d.exists&&d.data().name){ myName=d.data().name; ping(); } }).catch(function(){}); }
-      uidNow=u.uid;
-      fbDB.collection('presence').doc(u.uid).set({name:nm,email:(u.email||'').toLowerCase(),tool:'Home',lastSeen:firebase.firestore.FieldValue.serverTimestamp(),at:Date.now(),online:document.visibilityState!=='hidden'},{merge:true}).catch(function(e){ if(/permission/i.test(e.message||'')) denied=true; });
-    }catch(e){}
-  }
-  function listen(){
-    if(unsub||!window.FIREBASE_READY||!window.fbDB) return;
-    unsub=fbDB.collection('presence').onSnapshot(function(s){ rows=s.docs.map(function(d){var x=d.data();x.id=d.id;return x;}); render(); },
-      function(e){ denied=/permission/i.test(e.message||''); render(); });
-  }
-  function render(){
-    var now=Date.now(), on=[], rec=[];
-    rows.forEach(function(r){ var t=tsMs(r.lastSeen)||r.at||0, age=now-t; if(r.online!==false&&age<ONLINE_MS) on.push([r,age]); else if(age<RECENT_MS) rec.push([r,age]); });
-    on.sort(function(a,b){return String(a[0].name).localeCompare(String(b[0].name));}); rec.sort(function(a,b){return a[1]-b[1];});
-    el('online-count').textContent=on.length;
-    var row=function(x,c){var r=x[0];var nmS=(r.name&&!/^dms\s*pro$/i.test(r.name))?r.name:String(r.email||'User').split('@')[0]; r={name:nmS,id:r.id,email:r.email,tool:r.tool};return '<div class="op-r"><span class="op-av">'+esc(ini(r.name))+'<i style="background:'+c+'"></i></span><div><div class="op-n">'+esc(r.name||r.email)+(r.id===uidNow?' <span style="color:#8b8aad;font-weight:600;">(you)</span>':'')+'</div><div class="op-m">'+(c==='#10B981'?(r.tool&&r.tool!=='Home'?'Using '+esc(r.tool):'On Home page'):'Last seen '+ago(x[1])+(r.tool&&r.tool!=='Home'?' · '+esc(r.tool):''))+'</div></div></div>';};
-    var h='';
-    if(denied) h='<div class="op-e">Ask the admin to allow <b>presence</b> in Firestore rules.</div>';
-    else{
-      h+='<div class="op-s">Online · '+on.length+'</div>'+(on.length?on.map(function(x){return row(x,'#10B981');}).join(''):'<div class="op-e">No one else online right now.</div>');
-      if(rec.length) h+='<div class="op-s">Recently active</div>'+rec.map(function(x){return row(x,'#F59E0B');}).join('');
-    }
-    el('online-list').innerHTML=h;
-  }
-  function place(){
-    var b=el('online-btn'), r=el('rishi-btn'), app=el('app-shell');
-    var show=app&&getComputedStyle(app).display!=='none'&&window.FIREBASE_READY;
-    b.style.display=show?'inline-flex':'none'; if(!show){ el('online-panel').style.display='none'; return; }
-    if(r&&r.offsetWidth){ var rr=r.getBoundingClientRect(); b.style.top=Math.round(rr.top+(rr.height-b.offsetHeight)/2)+'px'; b.style.right=Math.round(window.innerWidth-rr.left+8)+'px'; }
-    var p=el('online-panel'); if(p.style.display==='flex'){ var br=b.getBoundingClientRect(); p.style.top=Math.round(br.bottom+8)+'px'; p.style.right=Math.max(8,Math.round(window.innerWidth-br.right))+'px'; }
-  }
-  window.onlineToggle=function(force){ var p=el('online-panel'), open=force===undefined?p.style.display!=='flex':!!force; p.style.display=open?'flex':'none'; if(open){ listen(); render(); } place(); };
-  function start(){
-    if(!window.FIREBASE_READY||!window.fbAuth) return;
-    fbAuth.onAuthStateChanged(function(u){
-      if(beat){clearInterval(beat);beat=null;}
-      if(u){ ping(); beat=setInterval(ping,60000); listen(); }
-      else{ if(unsub){try{unsub();}catch(e){} unsub=null;} rows=[]; render(); }
-    });
-    document.addEventListener('visibilitychange',ping);
-    window.addEventListener('pagehide',function(){ try{ if(fbAuth.currentUser) fbDB.collection('presence').doc(fbAuth.currentUser.uid).set({online:false,at:Date.now()},{merge:true}); }catch(e){} });
-    setInterval(render,30000);
-  }
-  document.addEventListener('click',function(e){ var p=el('online-panel'); if(p.style.display==='flex'&&!p.contains(e.target)&&!el('online-btn').contains(e.target)) onlineToggle(false); });
-  window.addEventListener('resize',place); setInterval(place,800);
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
-})();
-</script>
 </body>
 </html>
