@@ -22856,6 +22856,8 @@ window.FCLIB=(function(){
 
   /* ── Store Metric sheet (actuals) ── */
   function smNum(v){ var s=String(v==null?'':v).replace(/[,%\s]/g,''); if(!s||/^#/.test(s)) return null; var n=parseFloat(s); return isFinite(n)?n:null; }
+  // percent columns arrive either as "99.04%" or as the sheet's raw fraction 0.9904: always return 99.04
+  function smPct(v){ var n=smNum(v); if(n==null) return null; return (n<=1.5 && !/%/.test(String(v))) ? n*100 : n; }
   function smDate(v){ var s=String(v||'').trim(), m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
     m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'); return ''; }
   function smParse(rows){
@@ -22869,8 +22871,10 @@ window.FCLIB=(function(){
     var from=daysAgo(200);
     rows.forEach(function(r){ var d=smDate(r[C.d]), st=String(r[C.s]||'').trim().toUpperCase(); if(!d||!st||d<from) return;
       var x={vendor:smNum(r[C.v])||0, trans:smNum(r[C.t])||0, tot:smNum(r[C.tot]), orders:smNum(r[C.o])||0, units:smNum(r[C.u])||0,
-             ls:smNum(r[C.ls])||0, slaV:smNum(r[C.slaV]), slaT:smNum(r[C.slaT]), thr:smNum(r[C.thr]),
-             lsV2:smNum(r[C.lsV2]), skip:smNum(r[C.skip])||0, short:smNum(r[C.short])||0, sla:smNum(r[C.sla]), ibTph:smNum(r[C.ibTph]), obTph:smNum(r[C.obTph])};
+             ls:smNum(r[C.ls])||0, slaV:smPct(r[C.slaV]), slaT:smPct(r[C.slaT]), thr:smNum(r[C.thr]),
+             lsV2:smNum(r[C.lsV2]), skip:smNum(r[C.skip])||0, short:smNum(r[C.short])||0, sla:smPct(r[C.sla]), ibTph:smNum(r[C.ibTph]), obTph:smNum(r[C.obTph])};
+      // late slams: LATE SLAM V.2 is the official count; the old LATE SLAM column only fills a blank V.2
+      x.lsOld=x.ls; if(x.lsV2!=null) x.ls=x.lsV2;
       if(x.tot==null) x.tot=x.vendor+x.trans;
       if(!x.tot&&!x.orders&&!x.units) return; // blank / closed-store rows
       (by[d]=by[d]||{})[st]=x; });
@@ -22882,7 +22886,7 @@ window.FCLIB=(function(){
     if(force){ smFromSheet(cb); return; }
     if(SM){ setTimeout(function(){ cb(SM); },0); if(Date.now()-SM_AT>SM_STALE) smRefresh(); return; }
     // 1) this browser's saved copy: instant
-    var lc=null; try{ lc=JSON.parse(localStorage.getItem('fclib_sm_cache_v2')||'null'); }catch(e){ lc=null; }
+    var lc=null; try{ lc=JSON.parse(localStorage.getItem('fclib_sm_cache_v3')||'null'); }catch(e){ lc=null; }
     if(lc&&lc.by&&Object.keys(lc.by).length){ SM=lc.by; SM_AT=lc.at||0; setTimeout(function(){ cb(SM); },0); if(Date.now()-SM_AT>SM_STALE) smRefresh(); return; }
     // 2) shared copy in Firestore (one doc per month): about a second
     smFromFirestore(function(by,at){
@@ -22894,12 +22898,12 @@ window.FCLIB=(function(){
   // (store_metric/{YYYY-MM}). The sheet is only fetched in the background when the copy is older than SM_STALE.
   var SM_STALE=2*3600e3, SM_BUSY=false, SM_FRESH=[];
   function onSmFresh(f){ SM_FRESH.push(f); }
-  function smSaveLocal(){ try{ localStorage.setItem('fclib_sm_cache_v2',JSON.stringify({at:SM_AT,by:SM})); }catch(e){} }
+  function smSaveLocal(){ try{ localStorage.setItem('fclib_sm_cache_v3',JSON.stringify({at:SM_AT,by:SM})); }catch(e){} }
   function smFromFirestore(cb){
     var db=DB(); if(!db){ cb(null); return; }
     var d=new Date(); d.setMonth(d.getMonth()-7); var from=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     db.collection('store_metric').where('month','>=',from).get().then(function(q){ var by={}, at=Infinity, n=0;
-      var old=false; q.forEach(function(doc){ if((doc.data()||{}).v!==2) old=true; }); if(old){ cb(null); return; }
+      var old=false; q.forEach(function(doc){ if((doc.data()||{}).v!==3) old=true; }); if(old){ cb(null); return; }
       q.forEach(function(doc){ var x=doc.data()||{}; n++; at=Math.min(at,x.at||0); Object.keys(x.days||{}).forEach(function(k){ by[k]=x.days[k]; }); });
       cb(n&&Object.keys(by).length?by:null, n?at:0); }).catch(function(){ cb(null); });
   }
@@ -22910,7 +22914,7 @@ window.FCLIB=(function(){
     Object.keys(months).forEach(function(m){ // one write per month keeps each request small
       var changed=!prev||Object.keys(months[m]).some(function(d){ return JSON.stringify(months[m][d])!==JSON.stringify(prev[d]); });
       var stale=!prev||Date.now()-SM_AT>SM_STALE;
-      if(changed||stale) db.collection('store_metric').doc(m).set({v:2,month:m,days:months[m],at:at,by:who})
+      if(changed||stale) db.collection('store_metric').doc(m).set({v:3,month:m,days:months[m],at:at,by:who})
         .catch(function(e){ console.warn('[FCLIB] Store Metric cache not saved to Firestore:',e.message); }); });
   }
   function smFromSheet(cb){
@@ -23222,7 +23226,7 @@ window.PMTD=(function(){
     list.forEach(function(s){ var x=agg(r,s); if(!x.n) return;
       h+='<tr class="pm-row" data-s="'+s+'"><td><b>'+s+'</b></td>'+M.map(function(m){ return '<td>'+fmt(x[m[0]],m[4],m[0]==='lsPct'||m[0]==='sla')+'</td>'; }).join('')+'</tr>'; });
     if(list.length>1) h+='<tr class="pm-tot"><td>TOTAL</td>'+M.map(function(m){ return '<td>'+fmt(A[m[0]],m[4],m[0]==='lsPct'||m[0]==='sla')+'</td>'; }).join('')+'</tr>';
-    h+='</tbody></table></div><div class="pm-sub" style="margin-top:8px;">Click a store row to filter. Sums for counts, daily averages for SLA, throughput and TPH. LS V2 % = Late Slam V2 ÷ Orders.'+(msg?' '+msg:'')+'</div>';
+    h+='</tbody></table></div><div class="pm-sub" style="margin-top:8px;">Click a store row to filter. Sums for counts, daily averages for SLA, throughput and TPH (days with a value only). LS V2 % = Late Slam V2 ÷ Orders.'+(msg?' '+msg:'')+'</div>';
     box.innerHTML=h; bind();
   }
   function save(){ try{ localStorage.setItem('dms_pmtd_filter',JSON.stringify(STATE)); }catch(e){} }
