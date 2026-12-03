@@ -27,7 +27,7 @@ if(!window.firebase||!window.firebase.auth||!window.firebase.firestore){ documen
   try{ if(!firebase.apps.length) firebase.initializeApp(cfg); }catch(e){ unlock(); return; }
   var auth=firebase.auth(), db=firebase.firestore(), beat=null;
   auth.onAuthStateChanged(function(u){
-    if(!u){ try{ if(localStorage.getItem('dms_test_mode')==='1'){ unlock(); return; } }catch(e){} location.href='index.html'; return; }
+    if(!u){ try{ if(localStorage.getItem('dms_test_mode')==='1'){ unlock(); return; } }catch(e){} try{ if(window.self!==window.top && window.parent.location.origin===location.origin){ unlock(); return; } }catch(e){} location.href='index.html'; return; }
     var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myHid=[], myName='';
     function check(){ if(!isAdmin && myHid.indexOf(TOOL_ID)>-1){ lock('This tool is not available for your account.'); return; } if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
     function ping(){}

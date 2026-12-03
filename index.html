@@ -22544,6 +22544,17 @@ window.FVA=(function(){
   function obWin(){ var f=$('fva-ob-frame'); try{ return f&&f.contentWindow&&f.contentWindow.compute?f.contentWindow:null; }catch(e){ return null; } }
   function loadFrame(){ var f=$('fva-ob-frame'); if(!f.src) f.src=f.getAttribute('data-src'); }
   setInterval(function(){ var f=$('fva-ob-frame'); if(!f||!f.src||!f.offsetParent) return; try{ var h=f.contentDocument.body.scrollHeight; if(h) f.style.height=(h+40)+'px'; }catch(e){} },800);
+  // Guard: the OB frame must only ever show the OB page. If it lands anywhere else (login redirect,
+  // missing file sent to the home page) put the OB page back once, then show a clear message.
+  var obFix=0;
+  setInterval(function(){ var f=$('fva-ob-frame'); if(!f||!f.src) return; var p='';
+    try{ p=decodeURIComponent(f.contentWindow.location.pathname||''); }catch(e){ return; }
+    if(!p||p==='blank'||/OB Forecast vs Actual\.html$/i.test(p)) return;
+    if(obFix<1){ obFix++; f.src=f.getAttribute('data-src')+'?r='+Date.now(); return; }
+    var box=document.createElement('div'); box.style.cssText='background:#fff7ed;border:1.5px solid #fed7aa;border-radius:14px;padding:18px 22px;font-size:13px;font-weight:700;color:#9a3412;';
+    box.textContent='The OB page could not be opened here. Check that "OB Forecast vs Actual.html" is uploaded to GitHub next to index.html, then reload. The Combined tab works without it.';
+    f.removeAttribute('src'); f.style.display='none'; if(!f.nextElementSibling||f.nextElementSibling.textContent!==box.textContent) f.parentNode.insertBefore(box,f.nextSibling);
+  },1500);
   function tab(t){
     try{ localStorage.setItem('dms_fva_tab',t); }catch(e){}
     ['ib','ob','cb'].forEach(function(k){ $('fva-'+k).style.display=k===t?'':'none'; var b=$('fva-t-'+k); b.style.background=k===t?'#1a1830':'transparent'; b.style.color=k===t?'#fff':'#3d3a6b'; });

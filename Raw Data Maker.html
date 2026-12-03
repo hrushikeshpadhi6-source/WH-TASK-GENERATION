@@ -83,7 +83,13 @@
     [].forEach.call(d.querySelectorAll('a[href="index.html"],button.back,[onclick*="index.html"]'),function(el){ if(el.tagName!=='SCRIPT') el.style.display='none'; });
     d.body.style.paddingTop=d.body.style.paddingTop||'';
   }catch(e){} }
-  setInterval(function(){ Object.keys(frames).forEach(function(k){ var f=frames[k]; if(f.style.display==='none') return; try{ var h=f.contentDocument.documentElement.scrollHeight; if(h&&Math.abs(h+30-f.offsetHeight)>20) f.style.height=Math.max(700,h+30)+'px'; tidy(f); }catch(e){} }); },900);
+  // Guard: a tab must only show its own tool. If it lands on another page (login redirect, missing file) show a message instead.
+  setInterval(function(){ Object.keys(frames).forEach(function(k){ var f=frames[k], p=list.find(function(x){ return x.k===k; }); if(!p||f.dataset.bad) return; var path='';
+    try{ path=decodeURIComponent(f.contentWindow.location.pathname||''); }catch(e){ return; }
+    if(!path||path==='blank'||path.slice(-p.src.length)===p.src) return;
+    f.dataset.bad='1'; f.removeAttribute('src'); f.style.height='120px';
+    f.srcdoc='<div style="font:700 13px Arial,sans-serif;color:#9a3412;background:#fff7ed;padding:18px;border-radius:10px;">This tool could not be opened here. Check that &quot;'+p.src+'&quot; is uploaded to GitHub next to index.html, then reload.</div>'; }); },1500);
+  setInterval(function(){ Object.keys(frames).forEach(function(k){ var f=frames[k]; if(f.style.display==='none'||f.dataset.bad) return; try{ var h=f.contentDocument.documentElement.scrollHeight; if(h&&Math.abs(h+30-f.offsetHeight)>20) f.style.height=Math.max(700,h+30)+'px'; tidy(f); }catch(e){} }); },900);
   tabs.addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(b) show(b.getAttribute('data-k')); });
   var start=(location.hash||'').slice(1); if(!start){ try{ start=localStorage.getItem('dms_rdm_tab')||''; }catch(e){} }
   show(start||list[0].k);
