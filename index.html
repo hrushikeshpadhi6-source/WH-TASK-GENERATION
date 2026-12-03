@@ -2256,41 +2256,23 @@ window.feedbackAdminClear=async function(){
     <h1>Dark Store<br>Management System</h1>
     <p>Upload your inventory, select a task, generate print-ready sheets for your warehouse team — instantly.</p>
     <div id="home-view-switch" role="group" aria-label="Home view">
-      <button type="button" data-v="clock" onclick="PMTD.setView('clock')">🕒 Clock</button>
+      <button type="button" data-v="clock" onclick="PMTD.setView('clock')">📅 Today</button>
       <button type="button" data-v="mtd" onclick="PMTD.setView('mtd')">📊 Performance MTD</button>
     </div>
     <div id="perf-mtd" style="display:none;"></div>
     <div id="live-clock" style="width:100%;margin-bottom:32px;">
-  <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:0;align-items:stretch;
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:0;align-items:stretch;
     background:#0F172A;border:1px solid #1E293B;
     border-radius:20px;overflow:hidden;">
 
-    <!-- LEFT: Safety + Quality Tips -->
-    <div style="padding:20px 22px;display:flex;flex-direction:column;gap:10px;">
-      <div style="background:rgba(37,99,235,0.1);border:1px solid rgba(37,99,235,0.22);
-        border-radius:12px;padding:12px 16px;flex:1;">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-          <span style="font-size:13px;">🦺</span>
-          <span style="font-size:9px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
-            color:#2563EB;font-family:Arial,sans-serif;">Safety Tip</span>
-        </div>
-        <div id="daily-safety" style="font-size:12.5px;color:rgba(255,255,255,0.85);
-          line-height:1.6;font-family:Arial,sans-serif;"></div>
-      </div>
-      <div style="background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.2);
-        border-radius:12px;padding:12px 16px;flex:1;">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-          <span style="font-size:13px;">✅</span>
-          <span style="font-size:9px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
-            color:#10B981;font-family:Arial,sans-serif;">Quality Tip</span>
-        </div>
-        <div id="daily-quality" style="font-size:12.5px;color:rgba(255,255,255,0.85);
-          line-height:1.6;font-family:Syne,sans-serif;"></div>
-      </div>
+    <!-- LEFT: Attendance D-1 highlight (from GWC Shift Attendance). Tips kept hidden so their script still runs. -->
+    <div style="padding:16px 18px;display:flex;flex-direction:column;gap:8px;min-width:0;">
+      <div id="att-d1" role="link" tabindex="0" title="Open the attendance app" onclick="ATTD1.open(event)" onkeydown="if(event.key==='Enter')ATTD1.open(event)"><div class="ad-msg">Loading attendance…</div></div>
+      <div style="display:none;"><div id="daily-safety"></div><div id="daily-quality"></div></div>
     </div>
 
-    <!-- CENTER: Clock (vertical dividers) -->
-    <div style="padding:20px 28px;display:flex;flex-direction:column;align-items:center;gap:8px;
+    <!-- CENTER: Clock removed from view (kept hidden so the clock script still finds its elements) -->
+    <div id="clock-col" style="display:none !important;padding:20px 28px;flex-direction:column;align-items:center;gap:8px;
       border-left:1px solid rgba(255,255,255,0.08);border-right:1px solid rgba(255,255,255,0.08);">
       <div style="position:relative;width:160px;height:160px;flex-shrink:0;">
         <canvas id="analog-clock" width="160" height="160" style="display:block;"></canvas>
@@ -2303,48 +2285,14 @@ window.feedbackAdminClear=async function(){
       <!-- location + temperature pill removed -->
     </div>
 
-    <!-- RIGHT: Live Month-to-Date Insights Ticker -->
+    <!-- RIGHT: Today's forecast (orders + units, network total) from the Forecast Library -->
     <div style="padding:20px 22px;display:flex;flex-direction:column;">
       <div id="live-insights-box" style="border-radius:12px;padding:16px 18px;flex:1;
         background:rgba(37,99,235,0.07);border:1px solid rgba(37,99,235,0.22);
-        display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;min-height:170px;">
-        <!-- Header row: label + month + refresh -->
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;z-index:2;">
-          <div style="font-size:9px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;
-            color:#3B82F6;font-family:Syne,sans-serif;display:flex;align-items:center;gap:6px;">
-            <span style="width:6px;height:6px;background:#10B981;border-radius:50%;
-              animation:pulse 1.5s ease infinite;display:inline-block;"></span>
-            <span>LIVE</span>
-            <span style="opacity:0.5;">·</span>
-            <span id="li-month-label" style="color:rgba(255,255,255,0.65);">···</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span id="li-pause" onclick="liTogglePause()" title="Pause/Play"
-              style="cursor:pointer;font-size:11px;color:rgba(255,255,255,0.45);
-              transition:color 0.2s;user-select:none;line-height:1;"
-              onmouseover="this.style.color='#3B82F6'" onmouseout="this.style.color='rgba(255,255,255,0.45)'">⏸</span>
-            <span id="li-refresh" onclick="liRefresh()" title="Refresh"
-              style="cursor:pointer;font-size:12px;color:rgba(255,255,255,0.4);
-              transition:transform 0.3s, color 0.2s;user-select:none;line-height:1;"
-              onmouseover="this.style.color='#3B82F6'" onmouseout="this.style.color='rgba(255,255,255,0.4)'">⟳</span>
-          </div>
-        </div>
-
-        <!-- Slide stage -->
-        <div id="li-stage" style="flex:1;display:flex;flex-direction:column;justify-content:center;
-          gap:6px;z-index:1;transition:opacity 0.35s ease;">
-          <div id="li-icon" style="font-size:30px;line-height:1;"></div>
-          <div id="li-title" style="font-size:14px;font-weight:800;color:#fff;
-            font-family:Syne,sans-serif;line-height:1.3;letter-spacing:0.2px;"></div>
-          <div id="li-value" style="font-size:22px;font-weight:900;font-family:'DM Mono',monospace;
-            letter-spacing:0.5px;line-height:1;"></div>
-          <div id="li-msg" style="font-size:11.5px;color:rgba(255,255,255,0.72);
-            line-height:1.5;font-family:Syne,sans-serif;"></div>
-        </div>
-
-        <!-- Slide dots -->
-        <div id="li-dots" style="display:flex;gap:5px;justify-content:center;margin-top:8px;z-index:2;"></div>
+        display:flex;flex-direction:column;position:relative;overflow:hidden;min-height:170px;">
+        <div id="today-fc"><div class="tf-msg">Loading today's forecast…</div></div>
       </div>
+    </div>
     </div>
 
   </div>
@@ -12166,6 +12114,7 @@ if (document.readyState === 'loading') {
   };
 
   function init(){
+    if(!document.getElementById('li-stage')) return; // card replaced by Today's forecast: skip the sheet fetches
     // Initial loading slide
     liSlides = [{
       icon:'⏳', title:'Loading Insights', value:'Connecting…',
@@ -22538,7 +22487,7 @@ window.FVA=(function(){
   }
   function autoLS(){ var d=$('fva-cb-date').value, sel=$('fva-cb-lsd'); if(!LSDATES.length) return; if(($('fva-cb-per')||{}).value&&$('fva-cb-per').value!=='day') return; var best=''; LSDATES.forEach(function(x){ if(!d||x<d) best=x; }); sel.value=best||LSDATES[LSDATES.length-1]; }
   var NAMES={QAA6:'Khalifa City',QAA7:'Al Raha',QAA1:'MBZ city',QDC6:'Qusais',QDG5:'Business Bay',QDD3:'Yas Mall',QDG8:'DIFC',QHA5:'Sharjah',QDH5:'Arjan'};
-  var ORDER=['QAA1','QAA6','QAA7','QDC6','QDG5','QDD3','QDG8','QHA5','QDH5'];
+  var ORDER=['QAA1','QAA6','QAA7','QDC6','QDG5','QDD3','QDG8','QHA5','QDH5','QDK5'];
   function base(s){ return String(s).replace(/[_\s-]*SS$/i,''); }
   function label(s){ return NAMES[s]?s+'- '+NAMES[s]:s; }
   function obWin(){ var f=$('fva-ob-frame'); try{ return f&&f.contentWindow&&f.contentWindow.compute?f.contentWindow:null; }catch(e){ return null; } }
@@ -22978,18 +22927,19 @@ window.FCLIB=(function(){
     if(typeof XLSX==='undefined'){ say('Excel library not loaded yet. Try again in a moment.','#b91c1c'); return; }
     files.sort(function(a,b){ return a.name.localeCompare(b.name,undefined,{numeric:true}); });
     say('Reading '+files.length+' file(s)…');
-    var acc={byDate:{},cat:{}}, names=[], bad=[], left=files.length;
+    var acc={byDate:{},cat:{},ws:{}}, names=[], bad=[], left=files.length;
     files.forEach(function(f){ readWB(f,function(wb,err){
       var r=null; if(wb){ try{ r=kind==='ob'?parseOB(wb):parseIB(wb); }catch(e){ r=null; } }
-      if(r){ names.push(f.name); Object.keys(r.byDate).forEach(function(d){ acc.byDate[d]=r.byDate[d]; }); if(r.cat) Object.keys(r.cat).forEach(function(k){ acc.cat[k]=r.cat[k]; }); }
+      if(r){ names.push(f.name); var fws=fileWeekStart(f.name, Object.keys(r.byDate).sort()[0]);
+        Object.keys(r.byDate).forEach(function(d){ acc.byDate[d]=r.byDate[d]; acc.ws[d]=fws; }); if(r.cat) Object.keys(r.cat).forEach(function(k){ acc.cat[k]=r.cat[k]; }); }
       else bad.push(f.name);
       if(--left) return;
       var dates=Object.keys(acc.byDate).sort();
       if(!dates.length){ say('Could not read any forecast rows'+(bad.length?' ('+bad.join(', ')+')':'')+'. Check it is the '+(kind==='ob'?'S&OP outbound':'IB transfers')+' file.','#b91c1c'); return; }
       // Week rule: a new week's file only updates its own week and later dates.
       // Earlier dates that are already in Firebase keep the forecast from their own week's file.
-      var wkStart=fileWeekStart(names.join(' '), dates[0]);
-      var early=dates.filter(function(d){ return d<wkStart; });
+      var wkStart=dates.map(function(d){ return acc.ws[d]; }).sort()[0]||dates[0];
+      var early=dates.filter(function(d){ return d<(acc.ws[d]||wkStart); });
       if(early.length){ say('Checking which earlier dates are already saved…');
         listColl(kind==='ob'?'forecast_ob':'forecast_ib', early[0], function(m){ var keep=[]; early.forEach(function(d){ if(m&&m[d]) keep.push(d); });
           if(keep.length){ keep.forEach(function(d){ delete acc.byDate[d]; }); dates=dates.filter(function(d){ return keep.indexOf(d)<0; }); }
@@ -22998,10 +22948,76 @@ window.FCLIB=(function(){
       function confirmSave(kept){
       if(!dates.length){ say('Nothing new to save. All dates in this file belong to earlier weeks that are already saved.','#92400e'); return; }
       var nStores={}; dates.forEach(function(d){ var x=acc.byDate[d]; Object.keys(kind==='ob'?Object.assign({},x.ordersTotal,x.unitsTotal):x).forEach(function(s){ nStores[s]=1; }); });
-      if(!confirm('Save '+(kind==='ob'?'OB':'IB')+' forecast to Firebase?\n\n'+dates.length+' dates: '+pretty(dates[0])+' to '+pretty(dates[dates.length-1])+'\n'+Object.keys(nStores).length+' stores: '+Object.keys(nStores).sort().join(', ')+'\n\nThese dates are updated from this file. Dates before '+pretty(wkStart)+' are not touched.'+(kept.length?'\nKept from the earlier file: '+kept.length+' day(s) ('+pretty(kept[0])+' to '+pretty(kept[kept.length-1])+').':'')+(bad.length?'\n\nSkipped files: '+bad.join(', '):''))){ say('Upload cancelled.'); return; }
-      save(kind, acc, dates, names.join(', '), say);
+      // Keep only the file's own week (7 days) or every date in the file
+      var weekDates=dates.filter(function(d){ var w=acc.ws[d]||wkStart; return d>=w && d<=addDaysK(w,6); });
+      var lastWs=dates.map(function(d){ return acc.ws[d]||wkStart; }).sort().pop(), weekEnd=addDaysK(lastWs,6);
+      chooseKeep({kind:kind, all:dates, week:weekDates, weekEnd:weekEnd, stores:Object.keys(nStores).length, kept:kept, bad:bad}, function(mode){
+        if(!mode){ say('Upload cancelled.'); return; }
+        var use=mode==='week'?weekDates:dates;
+        if(!use.length){ say('Nothing to save for this week in the file.','#92400e'); return; }
+        save(kind, acc, use, names.join(', '), say, mode==='week'?{weekStart:lastWs, weekEnd:weekEnd}:null);
+      });
       }
     }); });
+  }
+  // ── Saved weeks overview (read on demand: one read per saved day) ──
+  var WK_OPEN=false, WK_HTML='';
+  function sundayOf(k){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()-d.getDay()); return ymdOf(d); }
+  function weekNo(start){ var end=new Date(addDaysK(start,6)+'T12:00:00'), j=new Date(end.getFullYear(),0,1,12); j.setDate(j.getDate()-j.getDay()); return Math.round((new Date(start+'T12:00:00')-j)/(7*864e5))+1; }
+  function shortD(k){ return new Date(k+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}); }
+  function weeks(){
+    WK_OPEN=!WK_OPEN; var box=$('fclib-weeks'); if(!box) return;
+    if(!WK_OPEN){ box.style.display='none'; return; }
+    box.style.display=''; box.innerHTML='<div style="font-size:12px;color:#5b6079;padding:8px 0;">Reading saved weeks…</div>';
+    var out={}, left=2;
+    ['ob','ib'].forEach(function(kind){
+      listColl(kind==='ob'?'forecast_ob':'forecast_ib','2000-01-01',function(m,e){ out[kind]={m:m||{},e:e}; if(--left) return; paintWeeks(out); });
+    });
+  }
+  function groupWeeks(m){
+    var W={};
+    Object.keys(m).sort().forEach(function(d){ var x=m[d]||{}, ws=sundayOf(d); // the calendar week the date belongs to
+      var w=W[ws]=W[ws]||{ws:ws,days:[],files:{},at:0,by:''}; w.days.push(d);
+      if(x.file) w.files[x.file]=1; if((x.at||0)>w.at){ w.at=x.at; w.by=x.by||''; } });
+    return Object.keys(W).sort().map(function(k){ return W[k]; });
+  }
+  function paintWeeks(out){
+    var today=ymdOf(new Date()), curWs=sundayOf(today);
+    function table(kind,title){
+      var o=out[kind]; if(o.e) return '<div style="font-size:12px;color:#b91c1c;">'+title+': '+esc(o.e.message||o.e)+'</div>';
+      var ws=groupWeeks(o.m);
+      var h='<div style="flex:1;min-width:300px;"><div style="font-size:13px;font-weight:800;color:#1a1830;margin-bottom:6px;">'+title+' · '+ws.length+' week'+(ws.length===1?'':'s')+'</div>';
+      if(!ws.length) return h+'<div style="font-size:12px;color:#9ca3af;">Nothing saved yet</div></div>';
+      h+='<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr>'+
+        ['Week','Dates','Days','File','Uploaded'].map(function(t){ return '<th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e4e1f7;color:#7b78a8;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;">'+t+'</th>'; }).join('')+'</tr></thead><tbody>';
+      ws.forEach(function(w){ var n=w.days.length, full=n===7, cur=w.ws===curWs;
+        h+='<tr style="'+(cur?'background:#eef6ff;':'')+'"><td style="padding:6px 8px;border-bottom:1px solid #f1effc;font-weight:800;white-space:nowrap;">Wk'+weekNo(w.ws)+(cur?' <span style="font-size:10px;color:#2563EB;">this week</span>':'')+'</td>'+
+          '<td style="padding:6px 8px;border-bottom:1px solid #f1effc;white-space:nowrap;">'+shortD(w.ws)+' to '+shortD(addDaysK(w.ws,6))+'</td>'+
+          '<td style="padding:6px 8px;border-bottom:1px solid #f1effc;font-weight:800;color:'+(full?'#059669':'#b45309')+';" title="'+(full?'All 7 days saved':'Saved: '+w.days.map(shortD).join(', '))+'">'+n+'/7</td>'+
+          '<td style="padding:6px 8px;border-bottom:1px solid #f1effc;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+esc(Object.keys(w.files).join(', '))+'">'+(esc(Object.keys(w.files).join(', '))||'<span style="color:#9ca3af;">unknown</span>')+'</td>'+
+          '<td style="padding:6px 8px;border-bottom:1px solid #f1effc;white-space:nowrap;color:#5b6079;">'+(w.at?new Date(w.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(w.by?' · '+esc(w.by.split('@')[0]):'')+'</td></tr>'; });
+      return h+'</tbody></table></div></div>';
+    }
+    WK_HTML='<div style="background:#f8f7ff;border:1px solid #e4e1f7;border-radius:12px;padding:14px 16px;"><div style="display:flex;gap:18px;flex-wrap:wrap;">'+table('ob','📊 OB forecast')+table('ib','📥 IB forecast')+'</div>'+
+      '<div style="font-size:11px;color:#7b78a8;margin-top:8px;">Weeks run Sunday to Saturday. Days shows how many of the 7 dates are saved (hover to see which). Click 📅 Saved weeks again to close.</div></div>';
+    var box=$('fclib-weeks'); if(box){ box.innerHTML=WK_HTML; box.style.display=''; }
+  }
+  function addDaysK(k,n){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()+n); return ymdOf(d); }
+  function chooseKeep(o, cb){
+    var old=document.getElementById('fclib-keep'); if(old) old.remove();
+    var m=document.createElement('div'); m.id='fclib-keep';
+    m.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(10,12,30,.55);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Inter,Arial,sans-serif;';
+    var rng=function(a){ return a.length?pretty(a[0])+' to '+pretty(a[a.length-1])+' · '+a.length+' day'+(a.length>1?'s':''):'none'; };
+    var opt=function(v,t,sub,rec){ return '<button type="button" data-m="'+v+'" style="display:block;width:100%;text-align:left;margin-bottom:10px;padding:13px 16px;border-radius:12px;cursor:pointer;background:'+(rec?'#f0fdf4':'#fff')+';border:2px solid '+(rec?'#16a34a':'#e2e5f0')+';font:inherit;color:#16182c;">'+
+      '<div style="font-size:14px;font-weight:800;">'+t+(rec?' <span style="font-size:11px;color:#16a34a;">(recommended)</span>':'')+'</div><div style="font-size:12px;color:#5b6079;margin-top:3px;line-height:1.5;">'+sub+'</div></button>'; };
+    m.innerHTML='<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;width:min(520px,100%);padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3);">'+
+      '<div style="font-size:16px;font-weight:800;color:#16182c;margin-bottom:4px;">Save '+(o.kind==='ob'?'OB':'IB')+' forecast: how many days?</div>'+
+      '<div style="font-size:12px;color:#5b6079;margin-bottom:14px;">'+o.stores+' stores in the file'+(o.kept.length?' · '+o.kept.length+' earlier day(s) already saved are kept as they are':'')+(o.bad.length?' · skipped: '+esc(o.bad.join(', ')):'')+'</div>'+
+      opt('week','This week only',rng(o.week)+'.<br>Later dates saved from older uploads are removed, so every date keeps the forecast from its own week file.',true)+
+      opt('all','All dates in the file',rng(o.all)+'.<br>Later weeks are replaced when their own file is uploaded.',false)+
+      '<div style="text-align:right;"><button type="button" data-m="" style="padding:8px 16px;border-radius:9px;border:1px solid #d5d9ea;background:#fff;font-weight:700;cursor:pointer;">Cancel</button></div></div>';
+    m.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b){ if(e.target===m){ m.remove(); cb(null); } return; } var v=b.getAttribute('data-m'); m.remove(); cb(v||null); });
+    document.body.appendChild(m);
   }
   // Week start of the uploaded file. Uses "Wk 48" / "Wk48" in the file name (weeks start Sunday,
   // week 1 = the week that holds 1 Jan, so Wk48 2026 = 22 Nov 2026). Falls back to the first date in the file.
@@ -23013,25 +23029,39 @@ window.FCLIB=(function(){
     // only trust it when it lands within 8 weeks of the file's first date
     return bestGap<=56*864e5 ? best : firstDate;
   }
-  function save(kind, acc, dates, fileName, say){
+  function save(kind, acc, dates, fileName, say, wk){
     if(LOCAL){ var cl=kind==='ob'?'forecast_ob':'forecast_ib', all=lget(cl), by0=me(), at0=Date.now();
-      dates.forEach(function(d){ var x=acc.byDate[d]; all[d]= kind==='ob' ? {date:d,orders:x.orders,units:x.units,ordersTotal:x.ordersTotal,unitsTotal:x.unitsTotal,file:fileName,by:by0,at:at0} : {date:d,data:x,cat:acc.cat,file:fileName,by:by0,at:at0}; });
+      dates.forEach(function(d){ var x=acc.byDate[d]; all[d]= kind==='ob' ? {date:d,orders:x.orders,units:x.units,ordersTotal:x.ordersTotal,unitsTotal:x.unitsTotal,file:fileName,by:by0,at:at0,weekStart:acc.ws[d]||''} : {date:d,data:x,cat:acc.cat,file:fileName,by:by0,at:at0,weekStart:acc.ws[d]||''}; });
+      if(wk) Object.keys(all).forEach(function(d){ if(d>wk.weekEnd && String(all[d].weekStart||'')<=wk.weekStart) delete all[d]; });
       if(!lset(cl,all)){ say('❌ Browser storage is full or blocked','#b91c1c'); return; }
       var mt=lget('meta'); mt[kind]={file:fileName,by:by0,at:at0,from:dates[0],to:dates[dates.length-1],dates:dates.length}; lset('meta',mt); META[kind]=mt[kind]; OBC={};
       say('✅ Saved in this browser (test mode): '+dates.length+' dates','#166534'); render(); loadAll(false); return; }
     var db=DB(), coll=kind==='ob'?'forecast_ob':'forecast_ib', by=me(), at=Date.now(), i=0, CH=kind==='ob'?8:25; // small batches stay well under Firestore's request size limit
     say('Saving '+dates.length+' dates…');
+    var cleaned=!wk, removed=0;
+    // "This week only": dates after this week that were saved by this week's file or an older one are removed,
+    // so a later date never shows a forecast from an earlier week. Dates saved by a newer week's file stay.
+    function cleanup(done){
+      say('Removing later dates from older uploads…');
+      db.collection(coll).where('date','>',wk.weekEnd).get().then(function(q){
+        var ids=[]; q.forEach(function(d){ var x=d.data()||{}; if(String(x.weekStart||'')<=wk.weekStart) ids.push(d.id); });
+        removed=ids.length; var k=0;
+        (function del(){ if(k>=ids.length){ done(); return; } var b=db.batch(); ids.slice(k,k+100).forEach(function(id){ b.delete(db.collection(coll).doc(id)); }); k+=100;
+          b.commit().then(del).catch(function(e){ say('Saved, but could not remove later dates: '+e.message,'#92400e'); done(); }); })();
+      }).catch(function(e){ say('Saved, but could not check later dates: '+e.message,'#92400e'); done(); });
+    }
     function next(){
+      if(i>=dates.length && !cleaned){ cleaned=true; cleanup(next); return; }
       if(i>=dates.length){
         db.collection('forecast_meta').doc(kind).set({file:fileName,by:by,at:at,from:dates[0],to:dates[dates.length-1],dates:dates.length},{merge:true})
-          .then(function(){ META[kind]={file:fileName,by:by,at:at,from:dates[0],to:dates[dates.length-1],dates:dates.length}; OBC={}; say('✅ Saved '+dates.length+' dates ('+pretty(dates[0])+' to '+pretty(dates[dates.length-1])+')','#166534'); toast('☁️ '+(kind==='ob'?'OB':'IB')+' forecast saved to Firebase'); render(); loadAll(false); })
+          .then(function(){ META[kind]={file:fileName,by:by,at:at,from:dates[0],to:dates[dates.length-1],dates:dates.length}; OBC={}; say('✅ Saved '+dates.length+' dates ('+pretty(dates[0])+' to '+pretty(dates[dates.length-1])+')'+(removed?' · removed '+removed+' later date(s) from older uploads':''),'#166534'); try{ localStorage.removeItem('dms_today_fc_v4'); }catch(e){} toast('☁️ '+(kind==='ob'?'OB':'IB')+' forecast saved to Firebase'); render(); loadAll(false); if(WK_OPEN){ WK_OPEN=false; weeks(); } })
           .catch(function(e){ say('Saved data but not the summary: '+e.message,'#92400e'); });
         return;
       }
       var b=db.batch();
       dates.slice(i,i+CH).forEach(function(d){ var x=acc.byDate[d], doc;
-        doc = kind==='ob' ? {date:d,orders:x.orders,units:x.units,ordersTotal:x.ordersTotal,unitsTotal:x.unitsTotal,file:fileName,by:by,at:at}
-                          : {date:d,data:x,cat:acc.cat,file:fileName,by:by,at:at};
+        doc = kind==='ob' ? {date:d,orders:x.orders,units:x.units,ordersTotal:x.ordersTotal,unitsTotal:x.unitsTotal,file:fileName,by:by,at:at,weekStart:acc.ws[d]||''}
+                          : {date:d,data:x,cat:acc.cat,file:fileName,by:by,at:at,weekStart:acc.ws[d]||''};
         b.set(db.collection(coll).doc(d),doc); });
       i+=CH;
       b.commit().then(function(){ say('Saving… '+Math.min(i,dates.length)+' / '+dates.length); next(); })
@@ -23083,8 +23113,9 @@ window.FCLIB=(function(){
     var h='<div style="background:#fff;border:1.5px solid #d5d2f0;border-radius:14px;padding:16px 20px;margin-bottom:18px;">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">'+
       '<div><div style="font-size:15px;font-weight:800;color:#1a1830;">☁️ Forecast Library</div><div style="font-size:12px;color:#7b78a8;">Weekly forecast files saved in Firebase. Late Slam Calculator, Deep Dive, RCA Builder and Forecast vs Actual all read from here.</div></div>'+
-      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span id="fclib-load-msg" style="font-size:12px;font-weight:700;"></span><button class="btn btn-accent" onclick="FCLIB.loadAll(true)">☁️ Load from DMS</button></div></div>'+
-      '<div style="display:flex;gap:12px;flex-wrap:wrap;">'+card('ob','📊 OB forecast (S&amp;OP)','S&amp;OP file')+card('ib','📥 IB forecast (Transfers)','IB file')+'</div>';
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span id="fclib-load-msg" style="font-size:12px;font-weight:700;"></span><button class="btn btn-outline" onclick="FCLIB.weeks()">📅 Saved weeks</button><button class="btn btn-accent" onclick="FCLIB.loadAll(true)">☁️ Load from DMS</button></div></div>'+
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;">'+card('ob','📊 OB forecast (S&amp;OP)','S&amp;OP file')+card('ib','📥 IB forecast (Transfers)','IB file')+'</div>'+
+      '<div id="fclib-weeks" style="'+(WK_OPEN?'':'display:none;')+'margin-top:12px;">'+(WK_HTML||'')+'</div>';
     if(LOCAL) h+='<div style="margin-top:12px;padding:12px 14px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;font-size:12px;color:#9a3412;line-height:1.6;"><b>🧪 Offline test mode.</b> Firebase and the Store Metric sheet cannot be reached here, so everything is saved in this browser only. To test actuals, upload a Store Metric CSV (File, Download, CSV from the sheet).'+
       '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;"><label style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px;background:#9a3412;color:#fff;font-weight:800;cursor:pointer;">⬆ Store Metric CSV<input type="file" accept=".csv,.xlsx" style="display:none" onchange="FCLIB.uploadSM(this.files);this.value=\'\'"></label><span id="fclib-up-sm" style="font-weight:700;"></span>'+
       '<button type="button" onclick="dmsExitTestMode()" style="margin-left:auto;padding:7px 12px;border-radius:8px;border:1px solid #fdba74;background:#fff;color:#9a3412;font-weight:800;cursor:pointer;">Exit test mode</button></div></div>';
@@ -23115,7 +23146,7 @@ window.FCLIB=(function(){
     var pg=$('page-ib-forecast'); if(pg && pg.offsetParent) setTimeout(autoLoad,800);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else setTimeout(init,0);
-  return {getOB:getOB,obTotals:obTotals,ibForecast:ibForecast,storeMetric:storeMetric,loadAll:loadAll,autoLoad:autoLoad,upload:upload,uploadSM:uploadSM,setLocal:setLocal,addUploader:addUploader,removeUploader:removeUploader,render:render,parseOB:parseOB,_smParse:smParse,_weekStart:fileWeekStart,getData:function(){ return {ib:LAST_IB, ob:LAST_OB, sm:SM}; },whenReady:whenReady};
+  return {getOB:getOB,obTotals:obTotals,ibForecast:ibForecast,storeMetric:storeMetric,loadAll:loadAll,autoLoad:autoLoad,upload:upload,uploadSM:uploadSM,setLocal:setLocal,weeks:weeks,addUploader:addUploader,removeUploader:removeUploader,render:render,parseOB:parseOB,_smParse:smParse,_weekStart:fileWeekStart,getData:function(){ return {ib:LAST_IB, ob:LAST_OB, sm:SM}; },whenReady:whenReady};
 })();
 </script>
 
@@ -23257,6 +23288,231 @@ window.PMTD=(function(){
   function init(){ var v='clock'; try{ v=localStorage.getItem('dms_home_view')||'clock'; }catch(e){} setView(v); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,0); }); else setTimeout(init,0);
   return {setView:setView,load:load,render:render,_agg:agg,_set:function(sm,st){ SM=sm; if(st) STATE=Object.assign(STATE,st); }};
+})();
+</script>
+
+<style>
+/* Attendance D-1 card (home, left of the clock). Dark default, light theme below. */
+#att-d1{flex:1;display:flex;flex-direction:column;gap:8px;cursor:pointer;font-family:Arial,sans-serif;color:rgba(255,255,255,.88);min-width:0;}
+#att-d1 .ad-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#att-d1 .ad-t{font-size:9px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:#60A5FA;}
+#att-d1 .ad-abs{font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);}
+#att-d1 .ad-box{border-radius:12px;padding:10px 12px;}
+#att-d1 .ad-bad{background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.28);}
+#att-d1 .ad-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.28);}
+#att-d1 .ad-ok{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.24);}
+#att-d1 .ad-l{font-size:9px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:5px;}
+#att-d1 .ad-bad .ad-l{color:#fb7185;} #att-d1 .ad-warn .ad-l{color:#FBBF24;} #att-d1 .ad-ok .ad-l{color:#34D399;}
+#att-d1 .ad-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:1.7;}
+#att-d1 .ad-row b{font-weight:800;}
+#att-d1 .ad-pills{display:flex;flex-wrap:wrap;gap:5px;}
+#att-d1 .ad-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(244,63,94,.18);}
+#att-d1 .ad-msg,#att-d1 .ad-foot{font-size:11.5px;color:rgba(255,255,255,.55);}
+#att-d1 .ad-btns{display:flex;gap:5px;align-items:center;}
+#att-d1 .ad-b{border:1px solid rgba(255,255,255,.18);background:transparent;color:inherit;font:700 10.5px Arial,sans-serif;padding:3px 8px;border-radius:999px;cursor:pointer;}
+#att-d1 .ad-b:hover{border-color:#60A5FA;color:#60A5FA;}
+html[data-theme="light"] #att-d1 .ad-b{border-color:#d5d9ea;}
+#att-d1 .hi{color:#fb7185;} #att-d1 .mid{color:#FBBF24;}
+html[data-theme="light"] #att-d1{color:#16182c;}
+html[data-theme="light"] #att-d1 .ad-t{color:#2563EB;}
+html[data-theme="light"] #att-d1 .ad-abs{background:#eef2ff;}
+html[data-theme="light"] #att-d1 .ad-bad{background:#fff1f2;border-color:#fecdd3;} html[data-theme="light"] #att-d1 .ad-bad .ad-l{color:#e11d48;}
+html[data-theme="light"] #att-d1 .ad-warn{background:#fffbeb;border-color:#fde68a;} html[data-theme="light"] #att-d1 .ad-warn .ad-l{color:#b45309;}
+html[data-theme="light"] #att-d1 .ad-ok{background:#ecfdf5;border-color:#a7f3d0;} html[data-theme="light"] #att-d1 .ad-ok .ad-l{color:#047857;}
+html[data-theme="light"] #att-d1 .ad-pill{background:#ffe4e6;color:#9f1239;}
+html[data-theme="light"] #att-d1 .ad-msg,html[data-theme="light"] #att-d1 .ad-foot{color:#5b6079;}
+html[data-theme="light"] #att-d1 .hi{color:#e11d48;} html[data-theme="light"] #att-d1 .mid{color:#b45309;}
+</style>
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   ATTENDANCE D-1: reads yesterday's roster + confirmations from the GWC Shift Attendance
+   Firebase project (darkstore-attendance, read only) and shows:
+   stores not confirmed / no roster, network absenteeism, and the stores with the highest absenteeism.
+   Same rules as the attendance app's Operations Overview: Supervisor / TL not counted,
+   absenteeism = (Absent + Sick) ÷ (Total − Week Off), only confirmed shifts are counted.
+   ══════════════════════════════════════════════════════════════════ */
+window.ATTD1=(function(){
+  var CFG={apiKey:"AIzaSyDcxK2x1xeFftXX6Xg1tXoGs1WVpV5YY9k",authDomain:"darkstore-attendance.firebaseapp.com",projectId:"darkstore-attendance",storageBucket:"darkstore-attendance.firebasestorage.app",messagingSenderId:"675191225861",appId:"1:675191225861:web:67b88319db36e96e89e66c"};
+  var SHIFTS=['DAY','EVENING','NIGHT'], SL={DAY:'Day',EVENING:'Evening',NIGHT:'Night'}, db=null, busy=false, last=0;
+  // Reads: yesterday's data hardly changes, so one load (~21 reads on the attendance Firebase) is kept in this browser
+  // for an hour and shared by every DMS tab. The refresh button forces a fresh load.
+  var CACHE='dms_att_d1', TTL=60*60e3, LINK='';
+  try{ LINK=localStorage.getItem('dms_att_link')||''; }catch(e){}
+  function isAdm(){ try{ var u=window.fbAuth&&fbAuth.currentUser; return !!u && String(u.email||'').toLowerCase()===String(window.ADMIN_EMAIL||'').toLowerCase(); }catch(e){ return false; } }
+  function loadLink(){ try{ if(!(window.FIREBASE_READY&&window.fbDB)) return;
+    fbDB.collection('app_settings').doc('links').get().then(function(d){ var u=d.exists&&d.data().attendance; if(u&&u!==LINK){ LINK=u; try{ localStorage.setItem('dms_att_link',u); }catch(e){} paintBtns(); } }).catch(function(){}); }catch(e){} }
+  function setLink(ev){ if(ev) ev.stopPropagation();
+    var u=prompt('Attendance app link (opens when the card is clicked):', LINK||'https://'); if(u==null) return; u=u.trim();
+    if(u&&!/^https?:\/\//i.test(u)){ alert('Please enter a full link starting with https://'); return; }
+    LINK=u; try{ localStorage.setItem('dms_att_link',u); }catch(e){}
+    if(window.FIREBASE_READY&&window.fbDB) fbDB.collection('app_settings').doc('links').set({attendance:u,updatedAt:Date.now()},{merge:true}).then(function(){ if(window.showToast) showToast('🔗 Attendance link saved for everyone'); }).catch(function(e){ alert('Saved on this device only: '+e.message); });
+    paintBtns(); }
+  function open(ev){ if(ev&&ev.target&&ev.target.closest&&ev.target.closest('button')) return;
+    if(LINK) window.open(LINK,'_blank','noopener'); else if(isAdm()) setLink(); else if(window.showToast) showToast('Attendance app link is not set yet. Ask the admin.'); }
+  function paintBtns(){ var b=document.getElementById('ad-btns'); if(!b) return;
+    b.innerHTML='<button type="button" class="ad-b" title="Refresh now" onclick="event.stopPropagation();ATTD1.load(true)">⟳</button>'+
+      (LINK?'<button type="button" class="ad-b" title="Open the attendance app" onclick="event.stopPropagation();ATTD1.open()">Open ↗</button>':'')+
+      (isAdm()?'<button type="button" class="ad-b" title="Set the attendance app link" onclick="ATTD1.setLink(event)">🔗</button>':''); }
+  function el(){ return document.getElementById('att-d1'); }
+  function esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function lead(d){ return /^\s*(supervisor|team\s*lead(er)?|tl)\s*$/i.test(String(d||'')); }
+  function getDb(){
+    if(db) return db;
+    if(typeof firebase==='undefined'||!firebase.initializeApp) return null;
+    var app=null; try{ app=firebase.app('att'); }catch(e){ try{ app=firebase.initializeApp(CFG,'att'); }catch(e2){ return null; } }
+    db=app.firestore(); return db;
+  }
+  function range(prefix,d){ var F=firebase.firestore.FieldPath.documentId(); return db.collection('meta').where(F,'>=',prefix+d).where(F,'<=',prefix+d+'~').get(); }
+  function msg(t){ var e=el(); if(e) e.innerHTML='<div class="ad-head"><span class="ad-t">👥 Attendance · D-1</span><span class="ad-btns" id="ad-btns"></span></div><div class="ad-msg">'+esc(t)+'</div>'; paintBtns(); }
+  function load(force){
+    if(busy) return; var y=new Date(); y.setDate(y.getDate()-1); var D=ymd(y);
+    if(!force){ var c=null; try{ c=JSON.parse(localStorage.getItem(CACHE)||'null'); }catch(e){}
+      if(c&&c.D===D&&Date.now()-c.at<TTL){ render(D,c.list,c.stores,c.R,c.DY,c.at); return; } }
+    if(!getDb()){ msg('Attendance data is not reachable here.'); return; }
+    busy=true;
+    Promise.all([db.collection('meta').doc('stores').get(), range('rost__',D), range('rday__',D)]).then(function(res){
+      busy=false; last=Date.now();
+      var stores=(res[0].exists&&res[0].data().stores)||{}, R={}, DY={};
+      res[1].forEach(function(d){ var x=d.data(); if(x&&x.store) R[x.store]=x; });
+      res[2].forEach(function(d){ var x=d.data(); if(x&&x.store) DY[x.store]=x; });
+      // keep only what the card needs, so the saved copy stays small
+      var slim=function(o,k){ var out={}; Object.keys(o).forEach(function(c){ var x=o[c]; out[c]=k==='r'?{rows:(x.rows||[]).map(function(r){ return {shift:r.shift,designation:r.designation}; })}
+        :{shifts:x.shifts||null,confirmed:!!x.confirmed,people:(x.people||[]).map(function(p){ return {shift:p.shift,status:p.status,designation:p.designation}; })}; }); return out; };
+      var st={}; Object.keys(stores).forEach(function(c){ st[c]={site:(stores[c]||{}).site||''}; });
+      var c={D:D,at:Date.now(),list:Object.keys(stores).sort(),stores:st,R:slim(R,'r'),DY:slim(DY,'d')};
+      try{ localStorage.setItem(CACHE,JSON.stringify(c)); }catch(e){}
+      render(D, c.list, c.stores, c.R, c.DY, c.at);
+    }).catch(function(e){ busy=false; msg('Could not load attendance: '+(e&&e.message||e)); });
+  }
+  function render(D, list, stores, R, DY, at){
+    var noRoster=[], pending=[], rows=[], N={total:0,wo:0,ab:0,sk:0,pr:0};
+    list.forEach(function(code){
+      var r=R[code], day=DY[code];
+      var rrows=((r&&r.rows)||[]).filter(function(x){ return !lead(x.designation); });
+      var snap=((day&&day.people)||[]).filter(function(p){ return !lead(p.designation); });
+      if(!rrows.length&&!snap.length){ noRoster.push(code); return; }
+      var sc=(day&&day.shifts)||((day&&day.confirmed)?{DAY:1,EVENING:1,NIGHT:1}:{});
+      var shs=SHIFTS.filter(function(s){ return rrows.some(function(x){ return x.shift===s; })||snap.some(function(p){ return p.shift===s; }); });
+      var miss=shs.filter(function(s){ return !sc[s]; });
+      if(miss.length) pending.push({code:code, txt: miss.length===shs.length?'not confirmed':miss.map(function(s){ return SL[s]; }).join(', ')});
+      var t={total:0,wo:0,ab:0,sk:0,pr:0};
+      snap.filter(function(p){ return sc[p.shift]; }).forEach(function(p){ t.total++; if(p.status==='Week Off') t.wo++; else if(p.status==='Absent') t.ab++; else if(p.status==='Sick Leave') t.sk++; else t.pr++; });
+      ['total','wo','ab','sk','pr'].forEach(function(k){ N[k]+=t[k]; });
+      var ros=t.total-t.wo; if(ros>0) rows.push({code:code, site:(stores[code]||{}).site||'', pct:(t.ab+t.sk)/ros*100, ab:t.ab, sk:t.sk, ros:ros});
+    });
+    rows.sort(function(a,b){ return b.pct-a.pct||b.ab-a.ab; });
+    var nros=N.total-N.wo, npct=nros?(N.ab+N.sk)/nros*100:null;
+    var cls=function(p){ return p>=10?'hi':p>=5?'mid':''; };
+    var dl=new Date(D+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+    var h='<div class="ad-head"><span class="ad-t">👥 Attendance · D-1 · '+dl+'</span><span class="ad-btns" id="ad-btns"></span></div>'+
+      (npct!=null?'<div><span class="ad-abs '+cls(npct)+'" title="Network absenteeism">'+npct.toFixed(1)+'% absent</span></div>':'');
+    if(pending.length||noRoster.length){
+      h+='<div class="ad-box ad-bad"><div class="ad-l">⏳ Not confirmed ('+(pending.length+noRoster.length)+')</div><div class="ad-pills">'+
+        pending.map(function(p){ return '<span class="ad-pill" title="'+esc(p.txt)+'">'+esc(p.code)+(p.txt!=='not confirmed'?' · '+esc(p.txt):'')+'</span>'; }).join('')+
+        noRoster.map(function(c){ return '<span class="ad-pill" title="No roster uploaded">'+esc(c)+' · no roster</span>'; }).join('')+'</div></div>';
+    } else h+='<div class="ad-box ad-ok"><div class="ad-l">✅ All stores confirmed</div></div>';
+    var top=rows.filter(function(r){ return r.ab+r.sk>0; }).slice(0,3);
+    h+='<div class="ad-box ad-warn"><div class="ad-l">📉 Highest absenteeism</div>'+(top.length?top.map(function(r){
+        return '<div class="ad-row"><span><b>'+esc(r.code)+'</b>'+(r.site?' '+esc(r.site):'')+'</span><span><b class="'+cls(r.pct)+'">'+r.pct.toFixed(1)+'%</b> · '+r.ab+' A'+(r.sk?' · '+r.sk+' SL':'')+'</span></div>'; }).join(''):'<div class="ad-row"><span>No absences in confirmed shifts</span></div>')+'</div>';
+    h+='<div class="ad-foot">'+N.pr+' present · '+N.ab+' absent · '+N.sk+' sick · '+N.wo+' week off (confirmed shifts)'+(at?' · as of '+new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'')+'</div>';
+    var e=el(); if(e){ e.innerHTML=h; paintBtns(); }
+  }
+  function init(){ if(!el()) return; load(false); loadLink(); setTimeout(paintBtns,4000); setInterval(function(){ load(false); },15*60e3); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,1200); }); else setTimeout(init,1200);
+  return {load:load,open:open,setLink:setLink,_render:render};
+})();
+</script>
+
+<style>
+#clock-col{display:none !important;}
+#today-fc{flex:1;display:flex;flex-direction:column;gap:10px;font-family:Arial,sans-serif;color:#fff;}
+#today-fc .tf-head{display:flex;align-items:center;justify-content:space-between;}
+#today-fc .tf-t{font-size:9px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:#3B82F6;display:flex;align-items:center;gap:6px;}
+#today-fc .tf-dot{width:6px;height:6px;border-radius:50%;background:#10B981;display:inline-block;}
+#today-fc .tf-r{border:none;background:transparent;color:rgba(255,255,255,.45);cursor:pointer;font-size:13px;}
+#today-fc .tf-tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+#today-fc .tf-tab{border:1px solid rgba(255,255,255,.18);background:transparent;color:rgba(255,255,255,.7);font:700 11px Arial,sans-serif;padding:3px 9px;border-radius:999px;cursor:pointer;}
+#today-fc .tf-tab.on{background:#2563EB;border-color:#2563EB;color:#fff;}
+html[data-theme="light"] #today-fc .tf-tab{border-color:#d5d9ea;color:#5b6079;}
+html[data-theme="light"] #today-fc .tf-tab.on{background:#2563EB;border-color:#2563EB;color:#fff;}
+#today-fc .tf-r:hover{color:#3B82F6;}
+#today-fc .tf-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;}
+#today-fc .tf-k{text-align:center;}
+#today-fc .tf-l{font-size:10px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.55);}
+#today-fc .tf-v{font-size:26px;font-weight:900;font-family:'DM Mono',monospace;color:#60A5FA;line-height:1.2;margin-top:4px;}
+#today-fc .tf-u .tf-v{color:#34D399;}
+#today-fc .tf-msg,#today-fc .tf-f{font-size:11.5px;color:rgba(255,255,255,.6);text-align:center;}
+#today-fc .tf-tbl{width:100%;border-collapse:collapse;font-size:12.5px;}
+#today-fc .tf-tbl th{font-size:9.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.55);text-align:right;padding:4px 8px;border-bottom:1px solid rgba(255,255,255,.12);}
+#today-fc .tf-tbl th:first-child,#today-fc .tf-tbl td:first-child{text-align:left;}
+#today-fc .tf-tbl td{padding:4px 8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums;white-space:nowrap;}
+#today-fc .tf-tbl td.o{color:#60A5FA;font-weight:800;} #today-fc .tf-tbl td.u{color:#34D399;font-weight:800;}
+#today-fc .tf-nm{color:rgba(255,255,255,.55);font-size:11.5px;}
+#today-fc .tf-tbl tfoot td{font-weight:900;border-top:2px solid rgba(255,255,255,.2);border-bottom:none;padding-top:6px;}
+html[data-theme="light"] #today-fc .tf-tbl th,html[data-theme="light"] #today-fc .tf-nm{color:#5b6079;}
+html[data-theme="light"] #today-fc .tf-tbl th{border-bottom-color:#e3e5f1;} html[data-theme="light"] #today-fc .tf-tbl td{border-bottom-color:#eef0f7;}
+html[data-theme="light"] #today-fc .tf-tbl td.o{color:#2563EB;} html[data-theme="light"] #today-fc .tf-tbl td.u{color:#059669;}
+html[data-theme="light"] #today-fc .tf-tbl tfoot td{border-top-color:#d5d9ea;}
+html[data-theme="light"] #today-fc{color:#16182c;}
+html[data-theme="light"] #today-fc .tf-t{color:#2563EB;}
+html[data-theme="light"] #today-fc .tf-r{color:#9095b0;}
+html[data-theme="light"] #today-fc .tf-l,html[data-theme="light"] #today-fc .tf-msg,html[data-theme="light"] #today-fc .tf-f{color:#5b6079;}
+html[data-theme="light"] #today-fc .tf-v{color:#2563EB;} html[data-theme="light"] #today-fc .tf-u .tf-v{color:#059669;}
+</style>
+<script>
+/* TODAY'S FORECAST card (home, right): network forecast orders + units for today from the Forecast Library
+   (Firebase forecast_ob/{today}). One read per browser, kept for 3 hours. */
+window.TODAYFC=(function(){
+  var KEY='dms_today_fc_v4', TTL=3*3600e3, busy=false, OFF=0; // OFF: 0 today, 1 tomorrow, 2 day after
+  // GWC stores only (the S&OP file holds the whole network); _SS satellite rows are added into their main store
+  var GWC=['QAA1','QAA6','QAA7','QDC6','QDG5','QDD3','QDG8','QHA5','QDH5','QDK5'];
+  var NM={QAA1:'MBZ City',QAA6:'Khalifa City',QAA7:'Al Raha',QDC6:'Qusais',QDG5:'Business Bay',QDD3:'Yas Mall',QDG8:'DIFC',QHA5:'Sharjah',QDH5:'Arjan'};
+  function baseOf(s){ return String(s||'').toUpperCase().replace(/[_\s-]*SS$/,''); }
+  function el(){ return document.getElementById('today-fc'); }
+  function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function head(D){ var dl=new Date(D+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'});
+    var tab=function(o,t){ return '<button type="button" class="tf-tab'+(OFF===o?' on':'')+'" onclick="TODAYFC.day('+o+')">'+t+'</button>'; };
+    return '<div class="tf-head"><span class="tf-t"><span class="tf-dot"></span>Forecast · GWC · '+dl+'</span><span class="tf-tabs">'+tab(0,'Today')+tab(1,'Tomorrow')+tab(2,'Day after')+
+      '<button type="button" class="tf-r" title="Refresh" onclick="TODAYFC.load(true)">⟳</button></span></div>'; }
+  function dayKey(){ var d=new Date(); d.setDate(d.getDate()+OFF); return ymd(d); }
+  function cacheGet(D){ try{ var c=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; var e=c[D]; return e&&Date.now()-e.at<TTL?e:null; }catch(er){ return null; } }
+  function cacheSet(D,x){ try{ var c=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; var keep={}; Object.keys(c).forEach(function(k){ if(k>=ymd(new Date())) keep[k]=c[k]; }); keep[D]={at:Date.now(),x:x}; localStorage.setItem(KEY,JSON.stringify(keep)); }catch(er){} }
+  function day(o){ OFF=o; load(false); }
+  function show(D,x){ var e=el(); if(!e) return;
+    if(!x){ e.innerHTML=head(D)+'<div class="tf-grid" style="grid-template-columns:1fr;"><div class="tf-msg">No forecast saved for this day.<br>Upload the S&amp;OP file in Forecast vs Actual, Forecast Library.</div></div>'; return; }
+    var f=function(v){ return Math.round(v).toLocaleString('en-US'); };
+    var h=head(D)+'<table class="tf-tbl"><thead><tr><th>Store</th><th>Orders</th><th>Units</th></tr></thead><tbody>'+
+      x.rows.map(function(r){ return '<tr><td><b>'+r.s+'</b> <span class="tf-nm">'+(NM[r.s]||'')+'</span></td><td class="o">'+(r.o==null?'NA':f(r.o))+'</td><td class="u">'+(r.u==null?'NA':f(r.u))+'</td></tr>'; }).join('')+
+      '</tbody><tfoot><tr><td>GWC Total</td><td class="o">'+f(x.o)+'</td><td class="u">'+f(x.u)+'</td></tr></tfoot></table>';
+    e.innerHTML=h; }
+  function sumMap(m){ var t=0; Object.keys(m||{}).forEach(function(k){ t+=+m[k]||0; }); return t; }
+  function sumSlots(m){ var t=0; Object.keys(m||{}).forEach(function(s){ Object.keys(m[s]||{}).forEach(function(k){ t+=+m[s][k]||0; }); }); return t; }
+  function load(force){
+    var D=dayKey();
+    if(!force){ var c=cacheGet(D); if(c){ show(D,c.x); return; } }
+    if(busy===D) return; if(!window.FCLIB||!FCLIB.getOB){ setTimeout(function(){ load(force); },1500); return; }
+    busy=D;
+    FCLIB.getOB(D,function(d){ busy=false;
+      var per={}; GWC.forEach(function(s){ per[s]={s:s,o:null,u:null}; });
+      function add(tot,slots,k){ var seen={};
+        Object.keys(tot||{}).forEach(function(s){ var b=baseOf(s); if(!per[b]) return; per[b][k]=(per[b][k]||0)+(+tot[s]||0); seen[b]=1; });
+        Object.keys(slots||{}).forEach(function(s){ var b=baseOf(s); if(!per[b]||seen[b]) return; var t=0; Object.keys(slots[s]||{}).forEach(function(z){ t+=+slots[s][z]||0; }); per[b][k]=(per[b][k]||0)+t; }); }
+      add(d.ordersTotal,d.orders,'o'); add(d.unitsTotal,d.units,'u');
+      var rows=GWC.map(function(s){ return per[s]; }).filter(function(r){ return r.o!=null||r.u!=null; });
+      var x=rows.length?{rows:rows,o:rows.reduce(function(a,r){ return a+(r.o||0); },0),u:rows.reduce(function(a,r){ return a+(r.u||0); },0)}:null; cacheSet(D,x);
+      if(D===dayKey()) show(D,x);
+    },function(e){ busy=false;
+      if(/No forecast/i.test(e&&e.message||'')){ cacheSet(D,null); if(D===dayKey()) show(D,null); }
+      else { var el0=el(); if(el0) el0.innerHTML=head(D)+'<div class="tf-msg">Could not load today\'s forecast'+(e&&e.message?': '+e.message:'')+'.</div>'; } });
+  }
+  function init(){ if(!el()) return;
+    // Firestore needs the signed-in user: load once sign-in is known (or straight away in test mode)
+    var started=false; function go(){ if(started) return; started=true; load(false); }
+    try{ if(window.FIREBASE_READY&&window.fbAuth) fbAuth.onAuthStateChanged(function(u){ if(u) go(); }); else go(); }catch(e){ go(); }
+    setInterval(function(){ load(false); },30*60e3); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,800); }); else setTimeout(init,800);
+  return {load:load,day:day,_show:show};
 })();
 </script>
 
