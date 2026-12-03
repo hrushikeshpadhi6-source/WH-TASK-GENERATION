@@ -22821,12 +22821,12 @@ window.FCLIB=(function(){
   function smToFirestore(by, prev){
     var db=DB(); if(!db) return; var months={};
     Object.keys(by).forEach(function(d){ var m=d.slice(0,7); (months[m]=months[m]||{})[d]=by[d]; });
-    var b=db.batch(), n=0, who=me(), at=Date.now();
-    Object.keys(months).forEach(function(m){
+    var who=me(), at=Date.now();
+    Object.keys(months).forEach(function(m){ // one write per month keeps each request small
       var changed=!prev||Object.keys(months[m]).some(function(d){ return JSON.stringify(months[m][d])!==JSON.stringify(prev[d]); });
       var stale=!prev||Date.now()-SM_AT>SM_STALE;
-      if(changed||stale){ b.set(db.collection('store_metric').doc(m),{v:2,month:m,days:months[m],at:at,by:who}); n++; } });
-    if(n) b.commit().catch(function(e){ console.warn('[FCLIB] Store Metric cache not saved to Firestore:',e.message); });
+      if(changed||stale) db.collection('store_metric').doc(m).set({v:2,month:m,days:months[m],at:at,by:who})
+        .catch(function(e){ console.warn('[FCLIB] Store Metric cache not saved to Firestore:',e.message); }); });
   }
   function smFromSheet(cb){
     if(SM_Q){ SM_Q.push(cb); return; } SM_Q=[cb];
@@ -22921,7 +22921,7 @@ window.FCLIB=(function(){
       if(!lset(cl,all)){ say('❌ Browser storage is full or blocked','#b91c1c'); return; }
       var mt=lget('meta'); mt[kind]={file:fileName,by:by0,at:at0,from:dates[0],to:dates[dates.length-1],dates:dates.length}; lset('meta',mt); META[kind]=mt[kind]; OBC={};
       say('✅ Saved in this browser (test mode): '+dates.length+' dates','#166534'); render(); loadAll(false); return; }
-    var db=DB(), coll=kind==='ob'?'forecast_ob':'forecast_ib', by=me(), at=Date.now(), i=0, CH=300;
+    var db=DB(), coll=kind==='ob'?'forecast_ob':'forecast_ib', by=me(), at=Date.now(), i=0, CH=kind==='ob'?8:25; // small batches stay well under Firestore's request size limit
     say('Saving '+dates.length+' dates…');
     function next(){
       if(i>=dates.length){
