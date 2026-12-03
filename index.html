@@ -19568,8 +19568,9 @@ We'll be back soon with an improved experience.</textarea>
       <div id="fva-cb-lsok" style="display:none;padding:9px 14px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;color:#166534;font-size:12px;font-weight:600;"></div>
     </div>
     <div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;">
-      <div><div class="ctrl-label">IB / OB Date</div><select class="select-field" id="fva-cb-date" style="min-width:200px;" onchange="FVA.autoLS()"><option value="">Upload IB forecast first</option></select></div>
-      <div><div class="ctrl-label">Late Slam Date</div><select class="select-field" id="fva-cb-lsd" style="min-width:200px;"><option value="">From OB tab (same date)</option></select></div>
+      <div><div class="ctrl-label">Period</div><select class="select-field" id="fva-cb-per" style="min-width:120px;" onchange="FVA.fillPeriods()"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></div>
+      <div><div class="ctrl-label" id="fva-cb-date-lbl">IB / OB Date</div><select class="select-field" id="fva-cb-date" style="min-width:220px;" onchange="FVA.autoLS();FVA.autoGen()"><option value="">Upload IB forecast first</option></select></div>
+      <div id="fva-cb-lsd-wrap"><div class="ctrl-label">Late Slam Date</div><select class="select-field" id="fva-cb-lsd" style="min-width:200px;" onchange="FVA.autoGen()"><option value="">From OB tab (same date)</option></select></div></div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#1a1830;cursor:pointer;height:40px;"><input type="checkbox" id="fva-cb-tph" onchange="FVA.rerender()" style="width:16px;height:16px;"> Show Throughput</label>
       <button class="btn btn-accent" onclick="FVA.combine()">⚡ Generate Combined</button>
       <button class="btn btn-green" id="fva-cb-xl" style="display:none;" onclick="FVA.exportCombined()">⬇ Export Excel</button>
@@ -22535,7 +22536,7 @@ window.FVA=(function(){
       if(/\.xlsx?$/i.test(f.name)){ fr.onload=function(e){ try{ var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true}); ingest(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true}),f.name); }catch(err){ bad.push(f.name); } done(); }; fr.readAsArrayBuffer(f); }
       else { fr.onload=function(e){ ingest(lsCSV(e.target.result),f.name); done(); }; fr.readAsText(f); } });
   }
-  function autoLS(){ var d=$('fva-cb-date').value, sel=$('fva-cb-lsd'); if(!LSDATES.length) return; var best=''; LSDATES.forEach(function(x){ if(!d||x<d) best=x; }); sel.value=best||LSDATES[LSDATES.length-1]; }
+  function autoLS(){ var d=$('fva-cb-date').value, sel=$('fva-cb-lsd'); if(!LSDATES.length) return; if(($('fva-cb-per')||{}).value&&$('fva-cb-per').value!=='day') return; var best=''; LSDATES.forEach(function(x){ if(!d||x<d) best=x; }); sel.value=best||LSDATES[LSDATES.length-1]; }
   var NAMES={QAA6:'Khalifa City',QAA7:'Al Raha',QAA1:'MBZ city',QDC6:'Qusais',QDG5:'Business Bay',QDD3:'Yas Mall',QDG8:'DIFC',QHA5:'Sharjah',QDH5:'Arjan'};
   var ORDER=['QAA1','QAA6','QAA7','QDC6','QDG5','QDD3','QDG8','QHA5','QDH5'];
   function base(s){ return String(s).replace(/[_\s-]*SS$/i,''); }
@@ -22544,11 +22545,27 @@ window.FVA=(function(){
   function loadFrame(){ var f=$('fva-ob-frame'); if(!f.src) f.src=f.getAttribute('data-src'); }
   setInterval(function(){ var f=$('fva-ob-frame'); if(!f||!f.src||!f.offsetParent) return; try{ var h=f.contentDocument.body.scrollHeight; if(h) f.style.height=(h+40)+'px'; }catch(e){} },800);
   function tab(t){
+    try{ localStorage.setItem('dms_fva_tab',t); }catch(e){}
     ['ib','ob','cb'].forEach(function(k){ $('fva-'+k).style.display=k===t?'':'none'; var b=$('fva-t-'+k); b.style.background=k===t?'#1a1830':'transparent'; b.style.color=k===t?'#fff':'#3d3a6b'; });
     loadFrame();
-    if(t==='cb'){ var src=$('ibf-date'), dst=$('fva-cb-date'), cur=dst.value||src.value; dst.innerHTML=src.innerHTML; if(cur) dst.value=cur; }
+    if(t==='cb'){
+      if(cloud()){ fillPeriods(); autoGen(); }
+      else if(window.FCLIB&&FCLIB.whenReady){ $('fva-cb-out').innerHTML=waitMsg(); FCLIB.whenReady(function(){ fillPeriods(); autoGen(); }); }
+      else { var src=$('ibf-date'), dst=$('fva-cb-date'), cur=dst.value||src.value; dst.innerHTML=src.innerHTML; if(cur) dst.value=cur; }
+    }
   }
+  function waitMsg(){ return '<div style="background:#fff;border:1.5px solid #d5d2f0;border-radius:14px;padding:22px;font-size:13px;font-weight:700;color:#3d3a6b;">⏳ Loading forecast from Firebase and actuals from Store Metrics…</div>'; }
+  function cbVisible(){ var el=$('fva-cb'); return !!el && el.style.display!=='none'; }
+  // builds the report straight away for whatever is picked (latest period by default)
+  function autoGen(){ if(!cbVisible()) return;
+    if(!cloud()){ var g=null; try{ g=FCLIB.getData(); }catch(e){}
+      if(g) $('fva-cb-out').innerHTML='<div style="background:#fff7ed;border:1.5px solid #fed7aa;border-radius:14px;padding:18px 22px;font-size:13px;font-weight:700;color:#9a3412;">'+(!g.sm?'Store Metrics data could not be loaded. Click Load from DMS to try again.':'No forecast in Firebase yet. Upload the S&amp;OP and IB files in the Forecast Library above.')+'</div>';
+      return; } var sel=$('fva-cb-date'); if(sel&&sel.value) combineCloud(($('fva-cb-per')||{}).value||'day', sel.value); }
   function combine(){
+    var mode=($('fva-cb-per')||{}).value||'day';
+    if(cloud()){ var key=$('fva-cb-date').value; if(!key){ toast('⚠️ Pick a '+(mode==='day'?'date':mode)); return; } combineCloud(mode,key); return; }
+    if(window.FCLIB&&FCLIB.whenReady&&!(window.IBF&&IBF.hasData&&IBF.hasData())){ $('fva-cb-out').innerHTML=waitMsg(); FCLIB.whenReady(function(){ fillPeriods(); autoGen(); }); return; }
+    if(mode!=='day'){ toast('⚠️ Week and Month need the DMS data. Click Load from DMS first'); return; }
     var d=$('fva-cb-date').value; if(!d){ toast('⚠️ Forecast not loaded yet. Click Load from DMS at the top'); return; }
     $('ibf-date').value=d; IBF.generate(); var L=IBF.getLast();
     if(!L||L.date!==d){ toast('⚠️ IB data not ready — check the IB tab'); return; }
@@ -22583,10 +22600,10 @@ window.FVA=(function(){
     var TD='padding:7px 10px;text-align:center;font-size:13px;color:#1a1830;background:#fff;white-space:nowrap;letter-spacing:0;'+B;
     function c(v,txt,col,bold){ var s=TD+(bold?'font-weight:800;':''); if(col) s+='background:'+col[0]+';color:'+col[1]+';font-weight:800;'; if(v==null) s+='color:#1a1830;'; return '<td style="'+s+'">'+txt+'</td>'; }
     var h=notes.length?'<div style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 14px;font-size:12px;font-weight:600;margin-bottom:14px;">⚠️ '+notes.join(' · ')+'</div>':'';
-    h+='<div style="background:#fff;border:1.5px solid #d5d2f0;border-radius:14px;padding:16px;overflow-x:auto;"><div style="font-size:16px;font-weight:800;color:#1a1830;margin-bottom:12px;">🔗 IB + OB Forecast vs Actual · '+new Date(CUR.date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+'</div>';
+    h+='<div style="background:#fff;border:1.5px solid #d5d2f0;border-radius:14px;padding:16px;overflow-x:auto;"><div style="font-size:16px;font-weight:800;color:#1a1830;margin-bottom:12px;">🔗 IB + OB Forecast vs Actual · '+(CUR.mode&&CUR.mode!=='day'?CUR.title:new Date(CUR.date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}))+'</div>';
     var SHT=$('fva-cb-tph').checked;
     var GH='background:#fff;color:#1a1830;font-weight:800;font-size:14px;padding:6px 10px;text-align:center;border:2px solid #1a1830;';
-    h+='<table style="border-collapse:collapse;width:auto;"><thead><tr><th colspan="2" style="background:#fff;border:none;"></th><th colspan="6" style="'+GH+'">'+dLabel(CUR.date)+'</th><th colspan="'+(SHT?3:2)+'" style="'+GH+'">'+dLabel(CUR.lsDate)+'</th></tr><tr>'+['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]).map(function(x){return '<th style="'+TH+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
+    h+='<table style="border-collapse:collapse;width:auto;"><thead><tr><th colspan="2" style="background:#fff;border:none;"></th><th colspan="6" style="'+GH+'">'+(CUR.l1||dLabel(CUR.date))+'</th><th colspan="'+(SHT?3:2)+'" style="'+GH+'">'+(CUR.l2||dLabel(CUR.lsDate))+'</th></tr><tr>'+['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]).map(function(x){return '<th style="'+TH+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
     R.forEach(function(r,i){ var lc=lCol(r.lsP);
       h+='<tr>'+c(0,i+1)+'<td style="'+TD+'font-weight:800;text-align:left;padding-left:14px;">'+label(r.s)+'</td>'+
         c(0,r.ibHas?f0(r.ibF):'NA')+c(0,r.ibHas?f0(r.ibA):'NA')+c(r.ibV,f1(r.ibV),vCol(r.ibV),true)+
@@ -22601,7 +22618,7 @@ window.FVA=(function(){
     var R=CUR.rows, T=CUR.T, B={style:'thin',color:{rgb:'1A1830'}}, border={top:B,bottom:B,left:B,right:B};
     var SHT=$('fva-cb-tph').checked; var head=['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]);
     var p=function(v){ return v==null?'NA':+(v/100).toFixed(4); }, n=function(v){ return v==null?'NA':Math.round(v); };
-    var top=['','',dLabel(CUR.date),'','','','','',dLabel(CUR.lsDate),''].concat(SHT?['']:[]);
+    var top=['','',(CUR.l1||dLabel(CUR.date)),'','','','','',(CUR.l2||dLabel(CUR.lsDate)),''].concat(SHT?['']:[]);
     var aoa=[top,head]; R.forEach(function(r,i){ aoa.push([i+1,label(r.s),r.ibHas?n(r.ibF):'NA',r.ibHas?n(r.ibA):'NA',p(r.ibV),n(r.obF),n(r.obA),p(r.obV),r.lsRaw?r.ls:(r.obMan||!r.obHas?'NA':r.ls),p(r.lsP)].concat(SHT?[n(r.tph)]:[])); });
     aoa.push(['','TOTAL',n(T.ibF),n(T.ibA),p(T.ibV),T.obHas?n(T.obF):'NA',T.obHas?n(T.obA):'NA',p(T.obV),T.lsHas?T.ls:'NA',p(T.lsP)].concat(SHT?[n(T.tph)]:[]));
     var ws=X.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:6},{wch:22},{wch:10},{wch:10},{wch:11},{wch:11},{wch:11},{wch:11},{wch:9},{wch:8}].concat(SHT?[{wch:14}]:[]);
@@ -22619,8 +22636,65 @@ window.FVA=(function(){
       cell.s=s;
     }
     var wb=X.utils.book_new(); X.utils.book_append_sheet(wb,ws,'IB + OB '+CUR.date);
-    X.writeFile(wb,'Forecast_vs_Actual_Combined_'+CUR.date+'.xlsx');
+    X.writeFile(wb,'Forecast_vs_Actual_Combined_'+(CUR.mode&&CUR.mode!=='day'?String(CUR.title).replace(/[^A-Za-z0-9]+/g,'_'):CUR.date)+'.xlsx');
   }); }
+  // ── Period mode (Day / Week / Month) from cloud data: forecast from Firebase, actuals from Store Metric ──
+  function cloud(){ try{ var g=window.FCLIB&&FCLIB.getData?FCLIB.getData():null; return g&&g.sm&&(g.ib||g.ob)?g:null; }catch(e){ return null; } }
+  function ymdK(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function addD(k,n){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()+n); return ymdK(d); }
+  function wkStart(k){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()-d.getDay()); return ymdK(d); } // weeks run Sunday to Saturday
+  function wkNo(start){ var end=new Date(addD(start,6)+'T12:00:00'), j=new Date(end.getFullYear(),0,1,12); j.setDate(j.getDate()-j.getDay()); return Math.round((new Date(start+'T12:00:00')-j)/(7*864e5))+1; }
+  function pd(k){ return new Date(k+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}); }
+  function periodDays(mode,key){
+    if(mode==='day') return [key];
+    if(mode==='week'){ var o=[]; for(var i=0;i<7;i++) o.push(addD(key,i)); return o; }
+    var y=+key.slice(0,4), m=+key.slice(5,7), n=new Date(y,m,0).getDate(), out=[]; for(var j=1;j<=n;j++) out.push(key+'-'+String(j).padStart(2,'0')); return out;
+  }
+  function periodLabel(mode,key){
+    if(mode==='day') return dLabel(key)+' '+key.slice(0,4);
+    if(mode==='week') return 'Wk'+wkNo(key)+' · '+pd(key)+' to '+pd(addD(key,6))+' '+addD(key,6).slice(0,4);
+    return new Date(key+'-01T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+  }
+  function fillPeriods(keep){
+    var mode=($('fva-cb-per')||{}).value||'day', sel=$('fva-cb-date'), g=cloud();
+    var w=$('fva-cb-lsd-wrap'); if(w) w.style.display=mode==='day'?'':'none';
+    var lb=$('fva-cb-date-lbl'); if(lb) lb.textContent=mode==='day'?'IB / OB Date':mode==='week'?'Week':'Month';
+    if(!g||!sel){ if(mode!=='day'&&sel) sel.innerHTML='<option value="">Click Load from DMS first</option>'; return; }
+    var days=Object.keys(g.sm).filter(function(d){ return (g.ib&&g.ib.data[d])||(g.ob&&g.ob.units[d]); }).sort().reverse(), keys=[], seen={};
+    days.forEach(function(d){ var k=mode==='day'?d:mode==='week'?wkStart(d):d.slice(0,7); if(!seen[k]){ seen[k]=1; keys.push(k); } });
+    var cur=sel.value; if(keep&&mode==='day'&&!keys.length) return;
+    sel.innerHTML=keys.length?keys.map(function(k){ return '<option value="'+k+'">'+periodLabel(mode,k)+'</option>'; }).join(''):'<option value="">No days with both forecast and actuals yet</option>';
+    if(cur&&keys.indexOf(cur)>-1) sel.value=cur;
+    if(mode==='day') autoLS();
+    if(!keep) autoGen();
+  }
+  function combineCloud(mode,key){
+    var g=cloud(), notes=[], M={};
+    function x(s){ var b=base(s); return M[b]=M[b]||{s:b,ibF:0,ibA:0,ibHas:false,obF:null,obA:null,ls:0,el:0,secs:0,units:0,obHas:false,obMan:false,lsRaw:true}; }
+    var used=[];
+    periodDays(mode,key).forEach(function(d){ var A=g.sm[d]; if(!A) return; used.push(d); var act={};
+      Object.keys(A).forEach(function(s){ var b=base(s), r=A[s]; act[b]=1; var y=x(s);
+        if(r.tot>0){ y.ibA+=r.tot; } if(r.orders>0||r.units>0){ y.obA=(y.obA||0)+(r.units||0); y.obHas=true; } });
+      var F=g.ib&&g.ib.data[d]; if(F) Object.keys(F).forEach(function(s){ if(!act[base(s)]) return; var t=0; Object.keys(F[s]).forEach(function(n){ t+=+F[s][n]||0; }); var y=x(s); y.ibF+=t; y.ibHas=true; });
+      var U=g.ob&&g.ob.units[d]; if(U) Object.keys(U).forEach(function(s){ if(!act[base(s)]) return; var y=x(s); y.obF=(y.obF||0)+(+U[s]||0); });
+    });
+    if(!used.length){ toast('⚠️ No Store Metric actuals in this period yet'); return; }
+    // late slams and throughput: Day = the picked Late Slam date (D-1 by default); Week / Month = the same days
+    var lsDays = mode==='day' ? [($('fva-cb-lsd').value||key)] : used;
+    lsDays.forEach(function(d){ var LD=LSR[d]; if(!LD) return; Object.keys(LD).forEach(function(s){ var y=x(s), o=LD[s]; y.ls+=o.ls||0; y.el+=o.n||0; y.secs+=o.secs||0; y.units+=o.units||0; }); });
+    var rows=Object.keys(M).map(function(k){ return M[k]; }).filter(function(r){ return r.ibA||r.obA||r.ibF||r.obF; }).sort(function(a,b){ var ia=ORDER.indexOf(a.s), ib=ORDER.indexOf(b.s); return (ia<0?99:ia)-(ib<0?99:ib)||a.s.localeCompare(b.s); });
+    var T={s:'TOTAL',ibF:0,ibA:0,obF:0,obA:0,ls:0,el:0,secs:0,units:0,ibHas:true,obHas:true,lsHas:true};
+    rows.forEach(function(r){ if(!r.ibHas) r.ibF=0; r.ibV=r.ibHas&&r.ibF?(r.ibA-r.ibF)/r.ibF*100:null; r.obV=r.obHas&&r.obF?(r.obA-r.obF)/r.obF*100:null; r.lsP=r.el?r.ls/r.el*100:null;
+      T.ibF+=r.ibF; T.ibA+=r.ibA; T.obF+=r.obF||0; T.obA+=r.obA||0; T.ls+=r.ls; T.el+=r.el; T.secs+=r.secs; T.units+=r.units; r.tph=r.secs?r.units/r.secs*3600:null; });
+    T.tph=T.secs?T.units/T.secs*3600:null; T.ibV=T.ibF?(T.ibA-T.ibF)/T.ibF*100:null; T.obV=T.obF?(T.obA-T.obF)/T.obF*100:null; T.lsP=T.el?T.ls/T.el*100:null;
+    var n=periodDays(mode,key).length;
+    if(mode!=='day' && used.length<n) notes.push('Store Metric has actuals for '+used.length+' of '+n+' days so far; forecast is counted for those days only');
+    var lsd=lsDays[0], dn=mode==='day'?Math.round((new Date(key+'T12:00:00')-new Date(lsd+'T12:00:00'))/864e5):0;
+    CUR={date:mode==='day'?key:used[0],lsDate:lsd,lsTag:dn>0?' (D-'+dn+')':'',rows:rows,T:T,tgt:170,mode:mode,
+         l1:mode==='day'?dLabel(key):periodLabel(mode,key), l2:mode==='day'?dLabel(lsd):'Same period', title:periodLabel(mode,key)};
+    var W=obWin(); if(W&&W.target) try{ CUR.tgt=W.target(); }catch(e){}
+    render(notes);
+  }
   // Late slams from the Store Metric sheet (cloud mode). Uploaded raw late slam files still win for their dates.
   var SMD={};
   function useSM(by){
@@ -22635,7 +22709,7 @@ window.FVA=(function(){
     if(cur&&LSDATES.indexOf(cur)>-1) sel.value=cur; else autoLS();
     var ok=$('fva-cb-lsok'); if(ok){ ok.style.display=''; ok.style.background='#f0fdf4'; ok.style.borderColor='#86efac'; ok.style.color='#166534'; ok.textContent='☁️ Late slams from Store Metric sheet · latest '+(LSDATES.length?dLabel(LSDATES[LSDATES.length-1]):'none'); }
   }
-  return {tab:tab,combine:combine,exportCombined:exportCombined,loadLS:loadLS,autoLS:autoLS,useSM:useSM,rerender:function(){ if(CUR) render([]); }};
+  return {tab:tab,combine:combine,exportCombined:exportCombined,loadLS:loadLS,autoLS:autoLS,useSM:useSM,fillPeriods:fillPeriods,autoGen:autoGen,restoreTab:function(){ var t=''; try{ t=localStorage.getItem('dms_fva_tab')||''; }catch(e){} if(t==='ob'||t==='cb') tab(t); },rerender:function(){ if(CUR) render([]); }};
 })();
 </script>
 
@@ -22850,12 +22924,17 @@ window.FCLIB=(function(){
   function loadAll(force){
     if(!DB()&&!LOCAL){ setMsg('Firebase not connected. Sign in again and reload.','#b91c1c'); return; }
     setMsg('Loading forecast from Firebase and actuals from the Store Metric sheet…');
-    var fcIB=null, sm=null, left=2, errs=[];
-    function done(){ if(--left) return; LAST_IB=fcIB; apply(fcIB, sm, errs, force); }
+    var fcIB=null, sm=null, left=3, errs=[];
+    function done(){ if(--left) return; LAST_IB=fcIB; apply(fcIB, sm, errs, force); LOADED=true;
+      try{ if(window.FVA&&FVA.fillPeriods) FVA.fillPeriods(true); }catch(e){}
+      var q=READY_Q; READY_Q=[]; q.forEach(function(f){ try{ f(); }catch(e){} }); }
     ibForecast(150,function(x,e){ fcIB=x; if(e) errs.push('IB: '+e.message); done(); });
+    obTotals(150,function(x){ LAST_OB=x; done(); });
     storeMetric(function(x,e){ sm=x; if(e) errs.push('Store Metric: '+e.message); done(); }, force);
   }
-  var LAST_IB=null;
+  var LAST_IB=null, LAST_OB=null, LOADED=false, READY_Q=[];
+  // run f once the forecast + Store Metric data are in; starts the load if nobody has yet
+  function whenReady(f){ if(LOADED){ f(); return; } READY_Q.push(f); if(!AUTO){ AUTO=true; loadAll(false); } }
   onSmFresh(function(by){ apply(LAST_IB, by, [], false); });
   function apply(fcIB, sm, errs, force){
     {
@@ -23012,12 +23091,12 @@ window.FCLIB=(function(){
     render(); showPill();
     if(LOCAL) loadAccess(render);
     else if(window.FIREBASE_READY && window.fbAuth){ fbAuth.onAuthStateChanged(function(){ loadAccess(render); }); }
-    var wrap=function(){ var o=window.openTask; if(typeof o!=='function'||o._fclib) return; var w=function(id){ var r=o.apply(this,arguments); if(id==='ib-forecast') setTimeout(autoLoad,300); return r; }; w._fclib=true; window.openTask=w; };
+    var wrap=function(){ var o=window.openTask; if(typeof o!=='function'||o._fclib) return; var w=function(id){ var r=o.apply(this,arguments); if(id==='ib-forecast'){ setTimeout(autoLoad,300); try{ if(window.FVA&&FVA.restoreTab) FVA.restoreTab(); }catch(e){} } return r; }; w._fclib=true; window.openTask=w; };
     wrap(); setTimeout(wrap,1500);
     var pg=$('page-ib-forecast'); if(pg && pg.offsetParent) setTimeout(autoLoad,800);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else setTimeout(init,0);
-  return {getOB:getOB,obTotals:obTotals,ibForecast:ibForecast,storeMetric:storeMetric,loadAll:loadAll,autoLoad:autoLoad,upload:upload,uploadSM:uploadSM,setLocal:setLocal,addUploader:addUploader,removeUploader:removeUploader,render:render,parseOB:parseOB,_smParse:smParse,_weekStart:fileWeekStart};
+  return {getOB:getOB,obTotals:obTotals,ibForecast:ibForecast,storeMetric:storeMetric,loadAll:loadAll,autoLoad:autoLoad,upload:upload,uploadSM:uploadSM,setLocal:setLocal,addUploader:addUploader,removeUploader:removeUploader,render:render,parseOB:parseOB,_smParse:smParse,_weekStart:fileWeekStart,getData:function(){ return {ib:LAST_IB, ob:LAST_OB, sm:SM}; },whenReady:whenReady};
 })();
 </script>
 
