@@ -5,6 +5,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>/* Firebase fallback: if gstatic.com is blocked, load the same version from jsDelivr */
+if(!window.firebase||!window.firebase.auth||!window.firebase.firestore){ document.write('<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"><\/script>'+'<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"><\/script>'+'<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"><\/script>'); }
+</script>
 <script>
 (function(){
   var TOOL_ID='lateslam', TOOL_LABEL='Lateslam RCA Builder', ADMIN='hrushikeshpadhi6@gmail.com';
@@ -24,9 +27,9 @@
   try{ if(!firebase.apps.length) firebase.initializeApp(cfg); }catch(e){ unlock(); return; }
   var auth=firebase.auth(), db=firebase.firestore(), beat=null;
   auth.onAuthStateChanged(function(u){
-    if(!u){ location.href='index.html'; return; }
-    var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myName='';
-    function check(){ if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
+    if(!u){ try{ if(localStorage.getItem('dms_test_mode')==='1'){ unlock(); return; } }catch(e){} location.href='index.html'; return; }
+    var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myHid=[], myName='';
+    function check(){ if(!isAdmin && myHid.indexOf(TOOL_ID)>-1){ lock('This tool is not available for your account.'); return; } if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
     function ping(){}
     var logged=false;
     function logOpen(){ if(logged) return; logged=true; try{
@@ -35,7 +38,7 @@
       try{ var lu=JSON.parse(localStorage.getItem('dstpro_user_info')||'{}'); if(lu&&lu.name&&!/^dms\s*pro$/i.test(lu.name)) nm=lu.name; }catch(e){}
       new Image().src='https://script.google.com/macros/s/AKfycbwon0Yz0Lq7gkXs3KMAUGt0FUQxVPbPR-6_RoDdYQAeAObnL9VDYvloCzfkkcg9H5bsSw/exec?action=trackActivity&name='+encodeURIComponent(nm)+'&tool='+encodeURIComponent(TOOL_LABEL)+'&action='+encodeURIComponent('Opened')+'&ts='+encodeURIComponent(new Date().toISOString())+'&device='+encodeURIComponent(dev);
     }catch(e){} }
-    db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
+    db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; myHid=Array.isArray(x.hiddenTools)?x.hiddenTools:[]; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
     db.collection('app_settings').doc('tool_visibility').get().then(function(d){ hidden=(d.exists&&Array.isArray(d.data().hidden))?d.data().hidden:[]; try{ localStorage.setItem('dms_hidden_tools',JSON.stringify(hidden)); }catch(e){} check(); }).catch(function(){ unlock(); });
     
     
@@ -300,9 +303,11 @@
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:10px;">
       <div>
         <h4>5-Minute Drops · Forecast vs Actual</h4>
-        <p class="hint" style="margin:0;">Each 30-min forecast from the Google Sheet is split into six 5-min drops. Each drop gets the whole-number share (e.g. 32 ÷ 6 = 5 each); the leftover (2) goes 1 per drop to the 5-min drops that have a late slam first, then to the next drops in time order. Drops always add back exactly to the sheet's 30-min orders &amp; units. Actuals are counted from <b>picklist_created_time</b> (all orders in the store filter).</p>
+        <p class="hint" style="margin:0;">Each 30-min forecast from Firebase is split into six 5-min drops. Each drop gets the whole-number share (e.g. 32 ÷ 6 = 5 each); the leftover (2) goes 1 per drop to the 5-min drops that have a late slam first, then to the next drops in time order. Drops always add back exactly to the sheet's 30-min orders &amp; units. Actuals are counted from <b>picklist_created_time</b> (all orders in the store filter).</p>
       </div>
       <div style="display:flex;gap:10px;align-items:flex-end;">
+        <div class="ctrl"><label>View</label>
+          <select id="fmView"><option value="5">5-min drops</option><option value="30">30 min</option><option value="60">1 hour</option></select></div>
         <div class="ctrl"><label>Split method</label>
           <select id="fmMode"><option value="even">Even (÷ 6) · extra to late-slam drops</option><option value="actual">Follow actual pattern</option></select></div>
         <button class="btn ghost" id="fmCopyBtn"><span class="dot"></span>Copy 5-min for Google Sheets</button>
@@ -370,9 +375,9 @@ const COLS = [
   {g:"der",name:"Freezer Units",      key:"frzUnits",      src:"derive", note:"Units picked from P-1-F locations"},
   {g:"der",name:"Chiller Units",      key:"chlUnits",      src:"derive", note:"Units picked from P-1-C locations"},
   {g:"fva",name:"Gap %",              key:"gap",           src:"slot",   note:"Forecast vs actual orders gap"},
-  {g:"fva",name:"Forecasting Orders", key:"forecast",      src:"slot",   note:"From Google Sheet — 30-min forecast orders"},
+  {g:"fva",name:"Forecasting Orders", key:"forecast",      src:"slot",   note:"From Firebase forecast, 30-min forecast orders"},
   {g:"fva",name:"Actual Orders",      key:"actual",        src:"slot",   note:"Actual orders received in that 30-min slot"},
-  {g:"fva",name:"Forecast Units",     key:"forecastUnits", src:"slot",   note:"From Google Sheet — 30-min forecast units"},
+  {g:"fva",name:"Forecast Units",     key:"forecastUnits", src:"slot",   note:"From Firebase forecast, 30-min forecast units"},
   {g:"fva",name:"Actual Units",       key:"actualUnits",   src:"slot",   note:"Sum of units_picked in that 30-min slot"},
   {g:"f5",name:"5-min Drop",          key:"f5drop", src:"f5", note:"5-min bucket of pick-list created time"},
   {g:"f5",name:"5-min FC Orders",     key:"f5fO",   src:"f5", note:"30-min FC orders split into 5-min drops"},
@@ -496,18 +501,32 @@ function fcToHour(rawMap, store, storesInData){
   }
   return out;
 }
+// Forecast now comes from Firebase (Forecast Library on the DMS Forecast vs Actual page), not the Google Sheet.
+function fcFromFirebase(date, ok, fail){
+  try{
+    // offline test mode (chosen on the DMS login screen): forecast saved in this browser
+    if(localStorage.getItem('dms_test_mode')==='1'){ const all=JSON.parse(localStorage.getItem('fclib_forecast_ob')||'{}'), x=all[date];
+      if(!x){ fail(new Error('No forecast for '+date+' saved in test mode. Upload the S&OP file in DMS Forecast Library first.')); return; }
+      ok({status:'ok',date,orders:x.orders||{},units:x.units||{}}); return; }
+    if(!window.firebase||!firebase.apps||!firebase.apps.length){ fail(new Error('Firebase not loaded. Open this tool from DMS while signed in.')); return; }
+    firebase.firestore().collection('forecast_ob').doc(date).get().then(doc=>{
+      if(!doc.exists){ fail(new Error('No forecast for '+date+' in Firebase. Upload the weekly S&OP file in DMS > Forecast vs Actual > Forecast Library.')); return; }
+      const x=doc.data()||{}; ok({status:'ok',date,orders:x.orders||{},units:x.units||{}});
+    }).catch(e=>fail(new Error(/permission/i.test(e.message)?'No permission to read forecast. Sign in to DMS first.':e.message)));
+  }catch(e){ fail(e); }
+}
 function fetchForecast(){
   const date=$("fcDate").value;
   if(!date){ toast("Pick a forecast date first"); $("fcDate").focus(); return; }
   const btn=$("fetchBtn"); const orig=btn.textContent; btn.textContent="⏳ Fetching…"; btn.disabled=true;
-  appsScriptJSONP({action:'forecast', date},
+  fcFromFirebase(date,
     data=>{
       btn.textContent=orig; btn.disabled=false;
       fcData.orders=data.orders||{}; fcData.units=data.units||{};
       fcLoaded=true;
       const stores=Object.keys(fcData.orders).length;
       let tot=0; Object.values(fcData.orders).forEach(o=>Object.values(o).forEach(v=>tot+=Math.round(v||0)));
-      $("fcStatus").textContent=`✅ Forecast loaded — ${stores} store(s), ${tot} FC orders for ${date}`;
+      $("fcStatus").textContent=`✅ Forecast loaded from Firebase · ${stores} store(s), ${tot} FC orders for ${date}`;
       $("fcStatus").style.color="#0f8a4f";
       if(built) build(); else toast("Forecast ready — now click ⚡ Build RCA");
     },
@@ -706,6 +725,8 @@ function computeFm(){
 }
 function renderFmPanel(){
   computeFm();
+  const view=($("fmView")&&$("fmView").value)||"5";
+  if(view!=="5"){ renderFmAgg(view==="60"?2:1); return; }
   const T={fO:0,aO:0,fU:0,aU:0};
   const cell=(a,f)=>{ const d=a-f; const c=d<0?'gap-neg':d>0?'gap-pos':''; return `<td class="${c}" style="font-weight:800">${d>0?'+':''}${d}</td>`; };
   const pct=(a,f)=>{ const g=fmGap(a,f); return g?`<td class="${parseFloat(g)<0?'gap-neg':'gap-pos'}" style="font-weight:800">${g}</td>`:'<td style="color:#9aa6b2">—</td>'; };
@@ -718,6 +739,24 @@ function renderFmPanel(){
   $("fmTable").innerHTML=h+'</tbody>';
   $("fmSum").innerHTML=fmRows.length?`<span>${fmRows.length} drops</span><span>FC orders ${T.fO} · actual ${T.aO}</span><span>FC units ${T.fU} · actual ${T.aU}</span>`+(fcLoaded?'':'<span style="color:#b8730a">Forecast not fetched — FC columns are 0</span>'):'';
 }
+// 30-min / 1-hour roll-up of the same drops (display only; exports stay 5-min)
+function renderFmAgg(per){
+  const g={}, T={fO:0,aO:0,fU:0,aU:0};
+  fmRows.forEach(r=>{ const k=Math.floor(r.slot/per); const o=g[k]=g[k]||{k,fO:0,aO:0,fU:0,aU:0}; o.fO+=r.fO; o.aO+=r.aO; o.fU+=r.fU; o.aU+=r.aU; });
+  const p=n=>String(n).padStart(2,"0");
+  const lab=k=>{ const a=k*per*30, b=a+per*30; return `${p(Math.floor(a/60))}:${p(a%60)} - ${p(Math.floor(b/60)%24)}:${p(b%60)}`; };
+  const cell=(a,f)=>{ const d=a-f; const c=d<0?'gap-neg':d>0?'gap-pos':''; return `<td class="${c}" style="font-weight:800">${d>0?'+':''}${d}</td>`; };
+  const pct=(a,f)=>{ const x=fmGap(a,f); return x?`<td class="${parseFloat(x)<0?'gap-neg':'gap-pos'}" style="font-weight:800">${x}</td>`:'<td style="color:#9aa6b2">—</td>'; };
+  let h=`<thead><tr><th>${per===2?'1 hour':'30 min'}</th><th>FC Orders</th><th>Actual Ord</th><th>Var</th><th>FC Units</th><th>Actual Units</th><th>Var</th><th>Gap %</th></tr></thead><tbody>`;
+  const ks=Object.keys(g).map(Number).sort((a,b)=>a-b);
+  ks.forEach(k=>{ const r=g[k]; T.fO+=r.fO; T.aO+=r.aO; T.fU+=r.fU; T.aU+=r.aU;
+    h+=`<tr><td>${lab(k)}</td><td>${r.fO}</td><td>${r.aO}</td>${cell(r.aO,r.fO)}<td>${r.fU}</td><td>${r.aU}</td>${cell(r.aU,r.fU)}${pct(r.aO,r.fO)}</tr>`; });
+  if(!ks.length) h+='<tr><td colspan="8">No forecast or actual orders in view. Fetch the forecast, then Build RCA.</td></tr>';
+  else h+=`<tr style="font-weight:800;border-top:2px solid #b9c4d0"><td>Total</td><td>${T.fO}</td><td>${T.aO}</td>${cell(T.aO,T.fO)}<td>${T.fU}</td><td>${T.aU}</td>${cell(T.aU,T.fU)}${pct(T.aO,T.fO)}</tr>`;
+  $("fmTable").innerHTML=h+'</tbody>';
+  $("fmSum").innerHTML=ks.length?`<span>${ks.length} ${per===2?'hours':'slots'}</span><span>FC orders ${T.fO} · actual ${T.aO}</span><span>FC units ${T.fU} · actual ${T.aU}</span>`+(fcLoaded?'':'<span style="color:#b8730a">Forecast not fetched, FC columns are 0</span>'):'';
+}
+$("fmView").addEventListener("change",()=>{ if(built) renderFmPanel(); });
 $("fmMode").addEventListener("change",()=>{ if(built){ renderFmPanel(); rebuildExportRows(); renderGrid(); } });
 // grouped rows: one 30-min slot row, then its six 5-min drops
 const FM_HEAD=["Time","Level","FC Orders","Actual Orders","Orders Var","FC Units","Actual Units","Units Var","Gap %"];

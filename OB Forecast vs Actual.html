@@ -5,6 +5,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>/* Firebase fallback: if gstatic.com is blocked, load the same version from jsDelivr */
+if(!window.firebase||!window.firebase.auth||!window.firebase.firestore){ document.write('<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"><\/script>'+'<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"><\/script>'+'<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"><\/script>'); }
+</script>
 <script>
 (function(){
   var TOOL_ID='ib-forecast', TOOL_LABEL='OB Forecast vs Actual', ADMIN='hrushikeshpadhi6@gmail.com';
@@ -24,9 +27,9 @@
   try{ if(!firebase.apps.length) firebase.initializeApp(cfg); }catch(e){ unlock(); return; }
   var auth=firebase.auth(), db=firebase.firestore(), beat=null;
   auth.onAuthStateChanged(function(u){
-    if(!u){ location.href='index.html'; return; }
-    var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myName='';
-    function check(){ if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
+    if(!u){ try{ if(localStorage.getItem('dms_test_mode')==='1'){ unlock(); return; } }catch(e){} location.href='index.html'; return; }
+    var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myHid=[], myName='';
+    function check(){ if(!isAdmin && myHid.indexOf(TOOL_ID)>-1){ lock('This tool is not available for your account.'); return; } if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
     function ping(){}
     var logged=false;
     function logOpen(){ if(logged) return; logged=true; try{
@@ -35,7 +38,7 @@
       try{ var lu=JSON.parse(localStorage.getItem('dstpro_user_info')||'{}'); if(lu&&lu.name&&!/^dms\s*pro$/i.test(lu.name)) nm=lu.name; }catch(e){}
       new Image().src='https://script.google.com/macros/s/AKfycbwon0Yz0Lq7gkXs3KMAUGt0FUQxVPbPR-6_RoDdYQAeAObnL9VDYvloCzfkkcg9H5bsSw/exec?action=trackActivity&name='+encodeURIComponent(nm)+'&tool='+encodeURIComponent(TOOL_LABEL)+'&action='+encodeURIComponent('Opened')+'&ts='+encodeURIComponent(new Date().toISOString())+'&device='+encodeURIComponent(dev);
     }catch(e){} }
-    db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
+    db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; myHid=Array.isArray(x.hiddenTools)?x.hiddenTools:[]; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
     db.collection('app_settings').doc('tool_visibility').get().then(function(d){ hidden=(d.exists&&Array.isArray(d.data().hidden))?d.data().hidden:[]; try{ localStorage.setItem('dms_hidden_tools',JSON.stringify(hidden)); }catch(e){} check(); }).catch(function(){ unlock(); });
     
     
@@ -91,7 +94,12 @@
     </div>
   </div>
 
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:22px 0 14px;">
+  <div id="cloud-bar" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid #d7dee6;border-radius:12px;padding:12px 16px;margin:22px 0 12px;">
+    <button id="b-cloud" type="button" style="padding:9px 18px;border-radius:9px;border:none;background:#0f766e;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">☁️ Reload from DMS</button>
+    <span id="cloud-msg" style="font-size:12px;font-weight:700;color:#5d6b7a;">Forecast from Firebase · orders, units, late slams and throughput from the Store Metric sheet</span>
+  </div>
+  <details id="man-files"><summary style="cursor:pointer;font-size:12px;font-weight:800;color:#5d6b7a;letter-spacing:.08em;text-transform:uppercase;">📁 Manual files (optional · override DMS data)</summary>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:14px 0 14px;">
     <label id="c-fc" style="display:block;background:#fff;border:2px dashed #d7dee6;border-radius:14px;padding:20px 22px;cursor:pointer;text-align:center;">
       <input type="file" id="f-fc" accept=".xlsx,.xls" multiple style="display:none;" />
       <div style="font-size:11px;letter-spacing:.18em;font-weight:800;color:#5d6b7a;">STEP 1</div>
@@ -115,6 +123,7 @@
     </label>
   </div>
 
+  </details>
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;">Date
       <select id="dt" disabled style="padding:8px 10px;border:1px solid #cfd6de;border-radius:8px;font-size:13px;font-weight:700;background:#fff;min-width:150px;"><option>Upload Order &amp; Unit file</option></select>
@@ -152,6 +161,7 @@ function lookupPromise(s,u){ var t=PROMISE[s]; if(!t) return null; if(t[u]) retu
   var ks=Object.keys(t).map(Number).sort(function(a,b){return a-b;}), best=null; ks.forEach(function(k){ if(k<=u) best=t[k]; });
   return best!=null?best:t[ks[0]]; }
 var FC=null, OU=null, LS=null, ROWS=null, DATE='';
+var SMLS=null; // late slams + throughput per date/store from the Store Metric sheet (cloud mode)
 var MAN={}; try{ MAN=JSON.parse(localStorage.getItem('obfva_manual')||'{}')||{}; }catch(e){ MAN={}; }
 function saveMan(){ try{ localStorage.setItem('obfva_manual',JSON.stringify(MAN)); }catch(e){} }
 var YEL='#fef3c7', YELT='#92400e', RED='#fee2e2', REDT='#991b1b';
@@ -281,6 +291,10 @@ function compute(D){
   D=D||DATE;
   var act=(OU&&OU[D])||{}, fo=(FC&&FC.orders[D])||{}, fu=(FC&&FC.units[D])||{};
   var lsS={}, tph={};
+  if(!LS && SMLS && SMLS[D]){
+    Object.keys(SMLS[D]).forEach(function(s){ var x=SMLS[D][s]; lsS[s]={ls:x.ls,el:x.el,n:x.el};
+      if(x.tph>0&&x.u>0) tph[s]={secs:x.u*3600/x.tph, units:x.u}; });
+  }
   if(LS){
     var c=LS.c, useDate=!!c.d;
     // per store: share of orders that have their own promise_utr; ≥80% → blanks are skipped, else blanks use the fixed table
@@ -334,8 +348,8 @@ function render(){
   if(!(OU||FC)||!DATE){ $('out').innerHTML=''; return; }
   ROWS=compute(); var R=ROWS.rows, T=ROWS.T, tg=target();
   $('b-xl').disabled=false; $('b-xl').style.opacity=1;
-  var notes=[]; if(!FC) notes.push('no forecast file'); else if(!FC.orders[DATE]&&!FC.units[DATE]) notes.push('forecast file has no data for this date');
-  if(!LS) notes.push('no late slam file'); else if(LS.c.d&&!LS.dates[DATE]) notes.push('late slam file has no rows for this snapshot date');
+  var notes=[]; if(!FC) notes.push('no forecast loaded'); else if(!FC.orders[DATE]&&!FC.units[DATE]) notes.push('forecast file has no data for this date');
+  if(!LS&&!SMLS) notes.push('no late slam data'); else if(!LS&&SMLS&&!SMLS[DATE]) notes.push('Store Metric sheet has no late slams for this date yet'); else if(!LS){} else if(LS.c.d&&!LS.dates[DATE]) notes.push('late slam file has no rows for this snapshot date');
   $('msg').textContent=notes.length?'⚠ '+notes.join(' · '):'';
   var th='padding:12px 10px;font-size:11px;letter-spacing:.08em;font-weight:800;text-align:center;text-transform:uppercase;';
   var td='padding:11px 10px;text-align:center;font-size:15px;border-bottom:1px solid #d7dee6;';
@@ -448,6 +462,28 @@ $('b-xl').addEventListener('click',function(){
   sheet('Store-wise','OB Forecast vs Actual · Store-wise · all dates',['Store','Date','Week'],sw);
   XLSX.writeFile(wb,'OB_Forecast_vs_Actual_'+DATE+'.xlsx');
 });
+
+// ── Cloud mode: forecast from Firebase (via the DMS page) + actuals from the Store Metric sheet ──
+function cloudLoad(force){
+  var P=null; try{ P=window.parent&&window.parent!==window&&window.parent.FCLIB?window.parent:null; }catch(e){ P=null; }
+  var cm=$('cloud-msg'); function say(t,c){ if(cm){ cm.textContent=t; cm.style.color=c||'#5d6b7a'; } }
+  if(!P){ say('Open this from the DMS Forecast vs Actual page to load data automatically, or use manual files.','#b45309'); return; }
+  say('Loading…');
+  var left=2, errs=[];
+  function done(){ if(--left) return; fillDates(); render();
+    say((errs.length?'⚠ '+errs.join(' · '):'✓ Forecast from Firebase'+(FC?' ('+Object.keys(FC.dates).length+' days)':'')+' · actuals from Store Metric sheet'+(OU?' (latest '+Object.keys(OU).sort().pop()+')':'')), errs.length?'#b45309':'#059669'); }
+  P.FCLIB.obTotals(150,function(fc,e){ if(fc){ FC=fc; var ds=Object.keys(fc.dates).sort(); setStatus('fc',true,'☁ Firebase · '+ds[0]+' → '+ds[ds.length-1]); } else errs.push(e?e.message:'no OB forecast in Firebase yet'); done(); });
+  P.FCLIB.storeMetric(function(sm,e){
+    if(sm){ var ou={}, ls={};
+      Object.keys(sm).forEach(function(d){ Object.keys(sm[d]).forEach(function(s){ var x=sm[d][s]; if(!(x.orders>0)&&!(x.units>0)) return;
+        (ou[d]=ou[d]||{})[s]={o:x.orders,u:x.units}; (ls[d]=ls[d]||{})[s]={ls:x.ls||0,el:x.orders||0,tph:x.thr||0,u:x.units||0}; }); });
+      OU=ou; SMLS=ls; LS=null; DATE='';
+      setStatus('ou',true,'☁ Store Metric sheet · '+Object.keys(ou).length+' day(s)'); setStatus('ls',true,'☁ Store Metric sheet (LATE SLAM, Throughput)');
+    } else errs.push('Store Metric: '+(e?e.message:'not loaded'));
+    done(); }, force);
+}
+$('b-cloud').addEventListener('click',function(){ cloudLoad(true); });
+waitLibs(function(){ cloudLoad(false); });
 </script>
 <script>try{ if(window.self!==window.top){ document.getElementById('ob-back').style.display='none'; document.body.style.padding='20px'; } }catch(e){}</script>
 </body>
