@@ -22614,36 +22614,37 @@ window.FVA=(function(){
     h+='<div style="background:#fff;border:1.5px solid #d5d2f0;border-radius:14px;padding:16px;overflow-x:auto;"><div style="font-size:16px;font-weight:800;color:#1a1830;margin-bottom:12px;">🔗 IB + OB Forecast vs Actual · '+(CUR.mode&&CUR.mode!=='day'?CUR.title:new Date(CUR.date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}))+'</div>';
     var SHT=$('fva-cb-tph').checked;
     var GH='background:#fff;color:#1a1830;font-weight:800;font-size:14px;padding:6px 10px;text-align:center;border:2px solid #1a1830;';
-    h+='<table style="border-collapse:collapse;width:auto;"><thead><tr><th colspan="2" style="background:#fff;border:none;"></th><th colspan="6" style="'+GH+'">'+(CUR.l1||dLabel(CUR.date))+'</th><th colspan="'+(SHT?3:2)+'" style="'+GH+'">'+(CUR.l2||dLabel(CUR.lsDate))+'</th></tr><tr>'+['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]).map(function(x){return '<th style="'+TH+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
+    h+='<table style="border-collapse:collapse;width:auto;"><thead><tr><th colspan="2" style="background:#fff;border:none;"></th><th colspan="9" style="'+GH+'">'+(CUR.l1||dLabel(CUR.date))+'</th><th colspan="'+(SHT?3:2)+'" style="'+GH+'">'+(CUR.l2||dLabel(CUR.lsDate))+'</th></tr><tr>'+['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Orders','OB Actual Orders','Orders Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]).map(function(x){return '<th style="'+TH+'">'+x+'</th>';}).join('')+'</tr></thead><tbody>';
     R.forEach(function(r,i){ var lc=lCol(r.lsP);
       h+='<tr>'+c(0,i+1)+'<td style="'+TD+'font-weight:800;text-align:left;padding-left:14px;">'+label(r.s)+'</td>'+
         c(0,r.ibHas?f0(r.ibF):'NA')+c(0,r.ibHas?f0(r.ibA):'NA')+c(r.ibV,f1(r.ibV),vCol(r.ibV),true)+
+        c(0,r.ooF==null?'NA':f0(r.ooF))+c(0,r.ooA==null?'NA':f0(r.ooA))+c(r.ooV,f1(r.ooV),vCol(r.ooV),true)+
         c(0,f0(r.obF))+c(0,f0(r.obA))+c(r.obV,f1(r.obV),vCol(r.obV),true)+
         c(0,r.lsRaw?r.ls:(r.obMan||!r.obHas?'NA':r.ls))+c(r.lsP,f1(r.lsP),lc,true)+(SHT?c(0,r.tph?Math.round(r.tph):'NA',r.tph&&r.tph>=CUR.tgt?['#d1fae5','#047857']:null,true):'')+'</tr>'; });
     var TT='padding:8px 10px;text-align:center;font-size:13px;white-space:nowrap;font-weight:800;color:#1a1830;background:#8c8c8c;'+B;
-    h+='<tr><td style="'+TT+'background:#fff;border:none;"></td><td style="'+TT+'">TOTAL</td><td style="'+TT+'">'+f0(T.ibF)+'</td><td style="'+TT+'">'+f0(T.ibA)+'</td><td style="'+TT+'">'+f1(T.ibV)+'</td><td style="'+TT+'">'+(T.obHas?f0(T.obF):'NA')+'</td><td style="'+TT+'">'+(T.obHas?f0(T.obA):'NA')+'</td><td style="'+TT+'">'+f1(T.obV)+'</td><td style="'+TT+'">'+(T.lsHas?T.ls:'NA')+'</td><td style="'+TT+'">'+f1(T.lsP)+'</td>'+(SHT?'<td style="'+TT+'">'+(T.tph?Math.round(T.tph):'NA')+'</td>':'')+'</tr>';
+    h+='<tr><td style="'+TT+'background:#fff;border:none;"></td><td style="'+TT+'">TOTAL</td><td style="'+TT+'">'+f0(T.ibF)+'</td><td style="'+TT+'">'+f0(T.ibA)+'</td><td style="'+TT+'">'+f1(T.ibV)+'</td><td style="'+TT+'">'+(T.ooF?f0(T.ooF):'NA')+'</td><td style="'+TT+'">'+(T.ooA?f0(T.ooA):'NA')+'</td><td style="'+TT+'">'+f1(T.ooV)+'</td><td style="'+TT+'">'+(T.obHas?f0(T.obF):'NA')+'</td><td style="'+TT+'">'+(T.obHas?f0(T.obA):'NA')+'</td><td style="'+TT+'">'+f1(T.obV)+'</td><td style="'+TT+'">'+(T.lsHas?T.ls:'NA')+'</td><td style="'+TT+'">'+f1(T.lsP)+'</td>'+(SHT?'<td style="'+TT+'">'+(T.tph?Math.round(T.tph):'NA')+'</td>':'')+'</tr>';
     h+='</tbody></table><div style="font-size:11px;color:#7b78a8;margin-top:10px;">Variance % = (Actual − Forecast) ÷ Forecast · Variance: below 0 white · <b style="color:#a16207">0–10%</b> yellow · <b style="color:#b91c1c">above 10%</b> red · LS %: below 3 white · <b style="color:#a16207">3–5%</b> yellow · <b style="color:#b91c1c">above 5%</b> red · _SS stores are added into their main store.</div></div>';
     $('fva-cb-out').innerHTML=h; $('fva-cb-xl').style.display='';
   }
   function exportCombined(){ if(!CUR) return; IBF.withStyleLib(function(X){
     var R=CUR.rows, T=CUR.T, B={style:'thin',color:{rgb:'1A1830'}}, border={top:B,bottom:B,left:B,right:B};
-    var SHT=$('fva-cb-tph').checked; var head=['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]);
+    var SHT=$('fva-cb-tph').checked; var head=['S.No.','Store','IB Forecast','IB Actual','Variance%','OB Forecast Orders','OB Actual Orders','Orders Variance%','OB Forecast Units','OB Actual Units','Units Variance%','Late Slam'+CUR.lsTag,'LS %'+CUR.lsTag].concat(SHT?['Thru Put / Hr (Target '+CUR.tgt+')']:[]);
     var p=function(v){ return v==null?'NA':+(v/100).toFixed(4); }, n=function(v){ return v==null?'NA':Math.round(v); };
-    var top=['','',(CUR.l1||dLabel(CUR.date)),'','','','','',(CUR.l2||dLabel(CUR.lsDate)),''].concat(SHT?['']:[]);
-    var aoa=[top,head]; R.forEach(function(r,i){ aoa.push([i+1,label(r.s),r.ibHas?n(r.ibF):'NA',r.ibHas?n(r.ibA):'NA',p(r.ibV),n(r.obF),n(r.obA),p(r.obV),r.lsRaw?r.ls:(r.obMan||!r.obHas?'NA':r.ls),p(r.lsP)].concat(SHT?[n(r.tph)]:[])); });
-    aoa.push(['','TOTAL',n(T.ibF),n(T.ibA),p(T.ibV),T.obHas?n(T.obF):'NA',T.obHas?n(T.obA):'NA',p(T.obV),T.lsHas?T.ls:'NA',p(T.lsP)].concat(SHT?[n(T.tph)]:[]));
-    var ws=X.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:6},{wch:22},{wch:10},{wch:10},{wch:11},{wch:11},{wch:11},{wch:11},{wch:9},{wch:8}].concat(SHT?[{wch:14}]:[]);
-    ws['!rows']=[{hpt:22},{hpt:36}]; ws['!merges']=[{s:{r:0,c:2},e:{r:0,c:7}},{s:{r:0,c:8},e:{r:0,c:SHT?10:9}}];
+    var top=['','',(CUR.l1||dLabel(CUR.date)),'','','','','','','','',(CUR.l2||dLabel(CUR.lsDate)),''].concat(SHT?['']:[]);
+    var aoa=[top,head]; R.forEach(function(r,i){ aoa.push([i+1,label(r.s),r.ibHas?n(r.ibF):'NA',r.ibHas?n(r.ibA):'NA',p(r.ibV),n(r.ooF),n(r.ooA),p(r.ooV),n(r.obF),n(r.obA),p(r.obV),r.lsRaw?r.ls:(r.obMan||!r.obHas?'NA':r.ls),p(r.lsP)].concat(SHT?[n(r.tph)]:[])); });
+    aoa.push(['','TOTAL',n(T.ibF),n(T.ibA),p(T.ibV),T.ooF?n(T.ooF):'NA',T.ooA?n(T.ooA):'NA',p(T.ooV),T.obHas?n(T.obF):'NA',T.obHas?n(T.obA):'NA',p(T.obV),T.lsHas?T.ls:'NA',p(T.lsP)].concat(SHT?[n(T.tph)]:[]));
+    var ws=X.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:6},{wch:22},{wch:10},{wch:10},{wch:11},{wch:11},{wch:11},{wch:11},{wch:11},{wch:11},{wch:11},{wch:9},{wch:8}].concat(SHT?[{wch:14}]:[]);
+    ws['!rows']=[{hpt:22},{hpt:36}]; ws['!merges']=[{s:{r:0,c:2},e:{r:0,c:10}},{s:{r:0,c:11},e:{r:0,c:SHT?13:12}}];
     var hx=function(c){return c.replace('#','').toUpperCase();};
     for(var r=0;r<aoa.length;r++) for(var c=0;c<head.length;c++){
       var a=X.utils.encode_cell({r:r,c:c}); if(!ws[a]) ws[a]={t:'s',v:''}; var cell=ws[a], tot=r===aoa.length-1, row=R[r-2];
       if(r===0){ cell.s=c<2?{}:{border:{top:{style:'medium',color:{rgb:'1A1830'}},bottom:{style:'medium',color:{rgb:'1A1830'}},left:{style:'medium',color:{rgb:'1A1830'}},right:{style:'medium',color:{rgb:'1A1830'}}},alignment:{horizontal:'center',vertical:'center'},font:{name:'Calibri',sz:12,bold:true,color:{rgb:'1A1830'}}}; continue; }
-      var s={border:border,alignment:{horizontal:c===1&&!tot?'left':'center',vertical:'center',wrapText:r===1},font:{name:'Calibri',sz:11,color:{rgb:'1A1830'},bold:r===1||tot||c===1||c===4||c===7||c===9}};
+      var s={border:border,alignment:{horizontal:c===1&&!tot?'left':'center',vertical:'center',wrapText:r===1},font:{name:'Calibri',sz:11,color:{rgb:'1A1830'},bold:r===1||tot||c===1||c===4||c===7||c===10||c===12}};
       if(r===1){ s.fill={fgColor:{rgb:'1A1830'}}; s.font.color={rgb:'FFFFFF'}; }
       else if(tot){ if(c===0){ s={}; } else s.fill={fgColor:{rgb:'8C8C8C'}}; }
-      else { var col=c===4?vCol(row.ibV):c===7?vCol(row.obV):c===10?(row.tph&&row.tph>=CUR.tgt?['#d1fae5','#047857']:null):c===9?lCol(row.lsP):null;
+      else { var col=c===4?vCol(row.ibV):c===7?vCol(row.ooV):c===10?vCol(row.obV):c===13?(row.tph&&row.tph>=CUR.tgt?['#d1fae5','#047857']:null):c===12?lCol(row.lsP):null;
         if(col){ s.fill={fgColor:{rgb:hx(col[0])}}; s.font.color={rgb:hx(col[1])}; s.font.bold=true; } }
-      if(cell.t==='n'&&(c===4||c===7||c===9)) cell.z='0.0%'; else if(cell.t==='n'&&c>=2) cell.z='#,##0';
+      if(cell.t==='n'&&(c===4||c===7||c===10||c===12)) cell.z='0.0%'; else if(cell.t==='n'&&c>=2) cell.z='#,##0';
       cell.s=s;
     }
     var wb=X.utils.book_new(); X.utils.book_append_sheet(wb,ws,'IB + OB '+CUR.date);
@@ -22681,20 +22682,23 @@ window.FVA=(function(){
   }
   function combineCloud(mode,key){
     var g=cloud(), notes=[], M={};
-    function x(s){ var b=base(s); return M[b]=M[b]||{s:b,ibF:0,ibA:0,ibHas:false,obF:null,obA:null,ls:0,el:0,secs:0,units:0,obHas:false,obMan:false,lsRaw:true}; }
+    function x(s){ var b=base(s); return M[b]=M[b]||{s:b,ibF:0,ibA:0,ibHas:false,obF:null,obA:null,ooF:null,ooA:null,ls:0,el:0,secs:0,units:0,obHas:false,obMan:false,lsRaw:true}; }
     var used=[];
     periodDays(mode,key).forEach(function(d){ var A=g.sm[d]; if(!A) return; used.push(d); var act={};
       Object.keys(A).forEach(function(s){ var b=base(s), r=A[s]; act[b]=1; var y=x(s);
-        if(r.tot>0){ y.ibA+=r.tot; } if(r.orders>0||r.units>0){ y.obA=(y.obA||0)+(r.units||0); y.obHas=true; } });
+        if(r.tot>0){ y.ibA+=r.tot; } if(r.orders>0||r.units>0){ y.obA=(y.obA||0)+(r.units||0); y.ooA=(y.ooA||0)+(r.orders||0); y.obHas=true; } });
       var F=g.ib&&g.ib.data[d]; if(F) Object.keys(F).forEach(function(s){ if(!act[base(s)]) return; var t=0; Object.keys(F[s]).forEach(function(n){ t+=+F[s][n]||0; }); var y=x(s); y.ibF+=t; y.ibHas=true; });
       var U=g.ob&&g.ob.units[d]; if(U) Object.keys(U).forEach(function(s){ if(!act[base(s)]) return; var y=x(s); y.obF=(y.obF||0)+(+U[s]||0); });
+      var O=g.ob&&g.ob.orders[d]; if(O) Object.keys(O).forEach(function(s){ if(!act[base(s)]) return; var y=x(s); y.ooF=(y.ooF||0)+(+O[s]||0); });
     });
     if(!used.length){ toast('⚠️ No Store Metric actuals in this period yet'); return; }
     // late slams and throughput: Day = the picked Late Slam date (D-1 by default); Week / Month = the same days
     var lsDays = mode==='day' ? [($('fva-cb-lsd').value||key)] : used;
     lsDays.forEach(function(d){ var LD=LSR[d]; if(!LD) return; Object.keys(LD).forEach(function(s){ var y=x(s), o=LD[s]; y.ls+=o.ls||0; y.el+=o.n||0; y.secs+=o.secs||0; y.units+=o.units||0; }); });
     var rows=Object.keys(M).map(function(k){ return M[k]; }).filter(function(r){ return r.ibA||r.obA||r.ibF||r.obF; }).sort(function(a,b){ var ia=ORDER.indexOf(a.s), ib=ORDER.indexOf(b.s); return (ia<0?99:ia)-(ib<0?99:ib)||a.s.localeCompare(b.s); });
-    var T={s:'TOTAL',ibF:0,ibA:0,obF:0,obA:0,ls:0,el:0,secs:0,units:0,ibHas:true,obHas:true,lsHas:true};
+    var T={s:'TOTAL',ibF:0,ibA:0,obF:0,obA:0,ooF:0,ooA:0,ls:0,el:0,secs:0,units:0,ibHas:true,obHas:true,lsHas:true};
+    rows.forEach(function(r){ r.ooV=r.ooF&&r.ooA!=null?(r.ooA-r.ooF)/r.ooF*100:null; T.ooF+=r.ooF||0; T.ooA+=r.ooA||0; });
+    T.ooV=T.ooF?(T.ooA-T.ooF)/T.ooF*100:null;
     rows.forEach(function(r){ if(!r.ibHas) r.ibF=0; r.ibV=r.ibHas&&r.ibF?(r.ibA-r.ibF)/r.ibF*100:null; r.obV=r.obHas&&r.obF?(r.obA-r.obF)/r.obF*100:null; r.lsP=r.el?r.ls/r.el*100:null;
       T.ibF+=r.ibF; T.ibA+=r.ibA; T.obF+=r.obF||0; T.obA+=r.obA||0; T.ls+=r.ls; T.el+=r.el; T.secs+=r.secs; T.units+=r.units; r.tph=r.secs?r.units/r.secs*3600:null; });
     T.tph=T.secs?T.units/T.secs*3600:null; T.ibV=T.ibF?(T.ibA-T.ibF)/T.ibF*100:null; T.obV=T.obF?(T.obA-T.obF)/T.obF*100:null; T.lsP=T.el?T.ls/T.el*100:null;
