@@ -492,8 +492,10 @@ class Component extends DCLogic {
         const body = aoa.slice(1).filter(r => r.some(v => v !== ''));
         const aedCol = aedColOf(hdr);
         if (c('conc_reason_new') >= 0) {
-          next.concAed = !!aedCol;
-          next.conc = body.map((r, ri) => ({ row: ri, aed: aedCol ? (+g(r, aedCol) || 0) : null, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
+          // AED value = column M of the concession file (or a header named with "aed")
+          const aedIdx = aedCol ? hdr.indexOf(aedCol) : (hdr.length > 12 ? 12 : -1);
+          next.concAed = aedIdx >= 0;
+          next.conc = body.map((r, ri) => ({ row: ri, aed: aedIdx >= 0 ? (+String(r[aedIdx] == null ? '' : r[aedIdx]).replace(/[^0-9.\-]/g, '') || 0) : null, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
         } else if (c('bucket') >= 0) {
           const hasUSD = (aoa[0] || []).findIndex(x => String(x).trim() === 'USD');
           const tsCol = hdr.find(h => /^(transship|trans_?ship|transshipment|transfer|ts)[_\s]*(id|ref|reference|no|number)$/i.test(h)) || hdr.find(h => /trans.*(_id|\bid\b|ref)|transfer.*id|shipment_?id|reference_?id/i.test(h)) || '';
