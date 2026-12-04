@@ -289,7 +289,7 @@ function bmRender(){
       var pct = meta.max ? score/meta.max : 0;
       var badgeColor = !hasVal ? 'color:#9AA5B4;background:transparent;' : (pct>=0.99 ? 'color:#1e7e34;background:#EAF6EC;' : (pct>0 ? 'color:#9a6b00;background:#FFF3D6;' : 'color:#B3261E;background:#FCEAEA;'));
       return {
-        actualLabel: hasVal ? (fmt(raw)+meta.unit) : '—',
+        actualLabel: hasVal ? (fmt(raw, meta.unit==='%'?2:1)+meta.unit) : '—', // % shows up to 2 decimals so 2.98 is not shown as 3
         scoreLabel: hasVal ? (fmt(score,1)+'/'+meta.max) : '',
         scoreStyle: 'font-size:12px;font-weight:600;margin-top:4px;padding:2px 6px;border-radius:8px;display:inline-block;'+badgeColor
       };
