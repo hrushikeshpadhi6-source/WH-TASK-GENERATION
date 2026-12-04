@@ -133,7 +133,16 @@ textarea,input,select,button{font-family:inherit}
       </div>
     </sc-if>
     <div style="display:flex;flex-direction:column;gap:6px">
-      <span style="font-size:12px;color:#4a4944">Top by USD value</span>
+      <span style="font-size:12px;color:#4a4944">Value in</span>
+      <div style="display:flex;gap:4px;background:#fff;border:1px solid #dcdad3;border-radius:9px;padding:3px">
+        <sc-for list="{{ curTabs }}" as="t" hint-placeholder-count="2">
+          <button onClick="{{ t.onClick }}" style="border:0;border-radius:6px;padding:8px 12px;font-size:13px;font-weight:500;cursor:pointer;background:{{ t.bg }};color:{{ t.color }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+      <span style="font-size:11px;color:#9a3412">{{ curNote }}</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <span style="font-size:12px;color:#4a4944">{{ topByLabel }}</span>
       <div style="display:flex;gap:4px;background:#fff;border:1px solid #dcdad3;border-radius:9px;padding:3px">
         <sc-for list="{{ topTabs }}" as="t" hint-placeholder-count="4">
           <button onClick="{{ t.onClick }}" style="border:0;border-radius:6px;padding:8px 12px;font-size:13px;font-weight:500;cursor:pointer;background:{{ t.bg }};color:{{ t.color }}">{{ t.label }}</button>
@@ -168,7 +177,7 @@ textarea,input,select,button{font-family:inherit}
           <tr style="background:#f8f7f4;text-align:left;color:#4a4944">
             <th style="padding:9px 12px;font-weight:500;width:28px">#</th>
             <th style="padding:9px 12px;font-weight:500">{{ idHead }} / item</th>
-            <th style="padding:9px 12px;font-weight:500;width:90px;text-align:right">USD</th>
+            <th style="padding:9px 12px;font-weight:500;width:90px;text-align:right">{{ curLabel }}</th>
             <th style="padding:9px 12px;font-weight:500;width:170px">Reason</th>
             <th style="padding:9px 12px;font-weight:500;width:200px">Sub-reason</th>
             <th style="padding:9px 8px;font-weight:500;width:34px"></th>
@@ -244,7 +253,7 @@ textarea,input,select,button{font-family:inherit}
             <th style="padding:9px 12px;font-weight:500">Destination</th>
             <th style="padding:9px 12px;font-weight:500;width:90px;text-align:right">Transships</th>
             <th style="padding:9px 12px;font-weight:500;width:70px;text-align:right">Units</th>
-            <th style="padding:9px 12px;font-weight:500;width:100px;text-align:right">USD</th>
+            <th style="padding:9px 12px;font-weight:500;width:100px;text-align:right">{{ curLabel }}</th>
             <th style="padding:9px 12px;font-weight:500;width:170px">Share</th>
           </tr>
         </thead>
@@ -283,7 +292,7 @@ textarea,input,select,button{font-family:inherit}
             <th style="padding:9px 12px;font-weight:500;width:130px">ASIN</th>
             <th style="padding:9px 12px;font-weight:500">Item</th>
             <th style="padding:9px 12px;font-weight:500;width:70px;text-align:right">Cases</th>
-            <th style="padding:9px 12px;font-weight:500;width:100px;text-align:right">USD</th>
+            <th style="padding:9px 12px;font-weight:500;width:100px;text-align:right">{{ curLabel }}</th>
             <th style="padding:9px 12px;font-weight:500;width:110px;text-align:right">% of quality</th>
           </tr>
         </thead>
@@ -325,20 +334,24 @@ const METRICS = {
   whl: { label: 'WHL', kind: 'whl', title: 'Warehouse Loss (WHL)', noun: 'warehouse loss' }
 };
 const REASONS = {
-  missing: ['Picker Mistake', 'OTR Mistake', 'Duplicate Order', 'Not Identified'],
-  wrong: ['Picker Mistake', 'OTR Mistake', 'Catalog Issue', 'Customer Confused', 'Not Identified'],
-  quality: ['Vendor Issue', 'Customer Expectation', 'Picker Mistake', 'Expiry / Shelf Life', 'OTR Mistake', 'Not Identified'],
+  missing: ['Picker Mistake', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Duplicate Order', 'Not Identified'],
+  wrong: ['Picker Mistake', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Catalog Issue', 'Customer Confused', 'Not Identified'],
+  quality: ['Vendor Issue', 'Customer Expectation', 'Picker Mistake', 'Expiry / Shelf Life', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Not Identified'],
   whd: ['Handling Damage', 'Vendor Damage', 'Expiry', 'Leakage', 'Not Identified'],
   whl: ['Stow Error', 'Pick Error', 'Inventory Adjustment', 'Transship Loss', 'Not Identified']
 };
 const PENDING = 'Pending review';
 // Sub-reasons for WHL → Transship In (item missing from transshipment)
 const TS_SUBS = ['Tote missing', 'Pallet missing', 'Partial tote – units short', 'Tote received empty', 'Wrong tote / pallet received', 'Tote not scanned at inbound', 'Damaged in transit', 'Not dispatched by source'];
-const OTHER = ['Duplicate Order', 'Not Identified', PENDING];
+const OTHER = ['Duplicate Order', 'Not Identified', PENDING, 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Virtual Scan'];
 const DEFAULT_SUBS = 'Left on packing table\nNew associate forgot to pack\nShort pick (qty)\nPlaced in another order bag\nSimilar item from wrong bin\nDamaged unit packed\nShort expiry picked';
 
 const n2 = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const usd = v => 'USD ' + n2(v);
+let CUR = 'USD';           // value currency shown everywhere (USD or AED)
+const usd = v => CUR + ' ' + n2(v);
+const amt = v => Math.round(v) + ' ' + CUR;   // report style: 1,278 AED
+// AED value column in the upload (e.g. aed_val, value_aed, amount_aed); none = AED not available
+const aedColOf = hdr => hdr.find(h => /(^|_|\s)aed(_|\s|$)|^aed|aed$/i.test(h) && !/usd/i.test(h)) || '';
 const pct = x => { const p = x * 100; return (isFinite(p) ? p.toFixed(p < 10 ? 1 : 0) : '0') + '%'; };
 const pct2 = x => (x * 100).toFixed(2) + '%';
 const shortName = s => { s = String(s || '').split('|')[0].trim(); return s ? (s.length > 75 ? s.slice(0, 72).trim() + '…' : s) : 'Item description unavailable'; };
@@ -354,6 +367,9 @@ function mapReason(t, m) {
   const has = o => opts.includes(o) ? o : null;
   if (/otr|\bda\b|delivery|rider|driver|transit|handover|dsp/.test(s)) return has('OTR Mistake') || has('Transship Loss') || 'Not Identified';
   if (/dup/.test(s)) return has('Duplicate Order') || 'Not Identified';
+  if (/virtual|bypass/.test(s)) return has('Virtual Scan') || 'Not Identified';
+  if (/blind/.test(s)) return has('Blind Spot') || 'Not Identified';
+  if (/mismatch|not match|voc/.test(s)) return has('VOC / Concession Reason Mismatch') || 'Not Identified';
   if (/stow/.test(s)) return has('Stow Error') || has('Picker Mistake');
   if (/pick|associate|store|packing|packer/.test(s)) return has('Picker Mistake') || has('Pick Error') || has('Handling Damage');
   if (/vendor|supplier|batch/.test(s)) return has('Vendor Issue') || has('Vendor Damage') || 'Not Identified';
@@ -393,6 +409,9 @@ function lineFor(m, it, reason, sub) {
       if (m === 'quality') return 'The item was handed over to the DA in good condition. The damage appears to have occurred during delivery; OTR investigation required.' + note;
       if (m === 'wrong') return 'CCTV confirmed the correct item was picked, packed, and handed over to the DA. OTR investigation required to identify the item mix-up.' + note;
       return 'CCTV confirmed correct picking, packing, and handover to the DA. OTR/post-handover validation required.' + note;
+    case 'Virtual Scan': return 'The item was scanned virtually without a physical pick (process bypassed); escalated to the 3P vendor.' + note;
+    case 'Blind Spot': return 'The pick / pack area for this order is a CCTV blind spot, so the case could not be verified on camera.' + note;
+    case 'VOC / Concession Reason Mismatch': return 'The customer VOC does not match the concession reason bucket; reclassification requested.' + note;
     case 'Duplicate Order': return 'Duplicate entry recorded for this order. Entries must be reconciled before final defect reporting.' + note;
     case 'Not Identified': return 'CCTV review was not conclusive. The case remains under investigation.' + note;
     case 'Catalog Issue': return 'The item dispatched matches the ordered ASIN; the product image or description on the detail page differs from the physical item. Catalog team to review.' + note;
@@ -415,6 +434,9 @@ function lineFor(m, it, reason, sub) {
 const ACTIONS = {
   'Picker Mistake': { missing: 'Picker mistakes: Ensure all picked items are packed into the correct order bags. Associates must verify the item count and check the packing table before closing each order.', wrong: 'Picker mistakes: Associates must scan and verify each item against the order before packing. Similar-looking items are to be separated in the bins.', quality: 'Picker mistakes: Associates must visually check fresh and fragile items before packing and follow FEFO.' },
   'OTR Mistake': 'OTR mistakes: Investigate CCTV-verified cases through DA handover records and delivery evidence to identify the point of loss.',
+  'Virtual Scan': 'Virtual scanning: Escalate to the 3P vendor; enforce physical scan at pick and audit virtual-scan events.',
+  'Blind Spot': 'Blind spots: Raise CCTV coverage for the blind-spot areas and move packing to covered stations.',
+  'VOC / Concession Reason Mismatch': 'VOC mismatch: Share the cases with the concession team to correct the reason bucket.',
   'Duplicate Order': 'Duplicate orders: Reconcile duplicate entries before final defect reporting.',
   'Not Identified': 'Not identified: Complete the CCTV review for open cases and update the classification.',
   'Catalog Issue': 'Catalog issues: Raise detail-page corrections with the catalog team.',
@@ -468,8 +490,10 @@ class Component extends DCLogic {
         const c = n => hdr.indexOf(n);
         const g = (r, n) => { const k = c(n); return k >= 0 ? r[k] : ''; };
         const body = aoa.slice(1).filter(r => r.some(v => v !== ''));
+        const aedCol = aedColOf(hdr);
         if (c('conc_reason_new') >= 0) {
-          next.conc = body.map((r, ri) => ({ row: ri, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
+          next.concAed = !!aedCol;
+          next.conc = body.map((r, ri) => ({ row: ri, aed: aedCol ? (+g(r, aedCol) || 0) : null, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
         } else if (c('bucket') >= 0) {
           const hasUSD = (aoa[0] || []).findIndex(x => String(x).trim() === 'USD');
           const tsCol = hdr.find(h => /^(transship|trans_?ship|transshipment|transfer|ts)[_\s]*(id|ref|reference|no|number)$/i.test(h)) || hdr.find(h => /trans.*(_id|\bid\b|ref)|transfer.*id|shipment_?id|reference_?id/i.test(h)) || '';
@@ -485,8 +509,9 @@ class Component extends DCLogic {
           const toteFromEvent = v => { const p = String(v || '').split('|').map(s => s.trim()).find(s => /^ts[A-Za-z0-9]{4,}$/i.test(s)); return p || ''; };
           const toteOf = v => { const s = String(v || ''); const m = s.match(/TransferTote:\s*([A-Za-z0-9]+)/i) || s.match(/\b(ts[A-Za-z0-9]{6,})\b/); return m ? m[1] : ''; };
           const base = r => ({ tsid: tsFromEvent(g(r, 'event_id')) || (tsCol ? String(g(r, tsCol) || '').replace(/^'/, '').trim() : ''), tote: toteOf(g(r, 'location_id')) || toteFromEvent(g(r, 'event_id')), evAt: [fDay(g(r, 'event_day')), fTime(g(r, 'event_time'))].filter(Boolean).join(' '), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'week'), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), qty: +g(r, 'quantity') || 0, perish: g(r, 'perishable_flag'), process: g(r, 'process'), gl: g(r, 'wbr_gl_description'), adj: String(g(r, 'adjustment_code') || '') });
-          const whd = body.filter(r => /whd/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: +g(r, 'usd_val') || 0 }));
-          const whl = body.filter(r => /whl/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: hasUSD >= 0 ? (+r[hasUSD] || 0) : -(+g(r, 'usd_val') || 0) }));
+          const whd = body.filter(r => /whd/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: +g(r, 'usd_val') || 0, aed: aedCol ? (+g(r, aedCol) || 0) : null }));
+          const whl = body.filter(r => /whl/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: hasUSD >= 0 ? (+r[hasUSD] || 0) : -(+g(r, 'usd_val') || 0), aed: aedCol && hasUSD < 0 ? -(+g(r, aedCol) || 0) : null }));
+          next.lossAed = !!aedCol && hasUSD < 0;
           if (whd.length) next.whd = whd;
           if (whl.length) next.whl = whl;
         }
@@ -504,7 +529,10 @@ class Component extends DCLogic {
     const pf = metric === 'quality' && perish !== 'All' ? perish : '';
     if (pf) M = { ...M, label: M.label + ' (' + pf + ')', title: M.title + ' (' + pf + ')', noun: pf.toLowerCase() + ' quality' };
     const inS = r => (store === 'All stores' || r.store === store) && (week === 'All weeks' || String(r.week) === String(week));
-    const src = M.kind === 'conc' ? this.state.conc : this.state[M.kind];
+    const src0 = M.kind === 'conc' ? this.state.conc : this.state[M.kind];
+    const aedOk = M.kind === 'conc' ? this.state.concAed : this.state.lossAed;
+    CUR = this.state.cur === 'AED' && aedOk ? 'AED' : 'USD';
+    const src = CUR === 'AED' ? src0.map(r => ({ ...r, usd: r.aed || 0 })) : src0;
     const scoped = src.filter(inS);
     let rows = scoped, items = [];
     if (M.kind === 'conc') {
@@ -539,7 +567,8 @@ class Component extends DCLogic {
     }
     items.sort((a, b) => b.usd - a.usd);
     const total = items.reduce((s, x) => s + x.usd, 0);
-    const gms = store === 'All stores' ? Object.values(this.state.gms).reduce((a, b) => a + b, 0) : (this.state.gms[store] || 0);
+    let gms = store === 'All stores' ? Object.values(this.state.gms).reduce((a, b) => a + b, 0) : (this.state.gms[store] || 0);
+    if (CUR === 'AED' && gms) { const u = src0.filter(inS).reduce((a, r) => a + (r.usd || 0), 0), a = src0.filter(inS).reduce((x, r) => x + (r.aed || 0), 0); gms = u ? gms * a / u : 0; }
     return { M, scoped, rows, items, total, gms, weeks: new Set(rows.map(r => r.week)) };
   }
 
@@ -592,38 +621,35 @@ class Component extends DCLogic {
     const gmsTxt = gms > 0 ? `, equal to ${pct2(total / gms)} of GMS (${usd(gms)})` : '';
     L.push(M.title, '', 'SUMMARY');
     if (M.kind === 'conc') {
-      const allConc = sc.scoped.reduce((s, r) => s + r.usd, 0);
-      const contrib = allConc ? total / allConc : 0;
-      L.push(`In ${wk}, ${store} recorded ${M.noun} concessions with a total concession value of ${usd(total)} across ${items.length} cases. ${cap(M.noun)} defects contributed ${pct(contrib)} of the total concession value (${usd(allConc)})${gmsTxt}.`);
-      L.push(`The top ${top.length} cases by value account for ${usd(topV)} (${pct(total ? topV / total : 0)} of the ${M.noun} value) and were reviewed through CCTV.`);
-      const pk = byReason['Picker Mistake'], ot = byReason['OTR Mistake'];
-      if (pk) { const s = subsTop('Picker Mistake'); L.push(`The review identified ${pk.length} store-side picker mistake${pk.length > 1 ? 's' : ''} (${usd(sumOf(pk))})${s.length ? ', mainly: ' + s.join('; ').toLowerCase() : ''}. ${m === 'missing' ? 'Associates, particularly new associates, did not place all picked items inside the order bags, resulting in missing-item complaints.' : m === 'wrong' ? 'Items were not verified against the order before packing, resulting in wrong-item complaints.' : 'Items were packed without a visual quality check before dispatch.'}`); }
-      if (ot) L.push(`CCTV verification confirmed that in ${ot.length} case${ot.length > 1 ? 's' : ''} (${usd(sumOf(ot))}) the correct items were picked, packed, and handed over to the DA. For these cases, store-side fulfilment was completed correctly, and the OTR team must investigate the handover and delivery process.`);
-      if (m === 'quality') {
-        const ve = (byReason['Vendor Issue'] || []).length + (byReason['Customer Expectation'] || []).length;
-        if (ve) L.push(`In ${ve} case${ve > 1 ? 's' : ''}, the items were stored correctly and within valid shelf life; these relate to vendor product quality or the product not meeting the customer\u2019s expectation.`);
-      }
-      const oth = OTHER.reduce((s, r) => s + (byReason[r] || []).length, 0);
-      if (oth) L.push(`The remaining ${oth} top case${oth > 1 ? 's are' : ' is'} classified as duplicate, not identified, or pending review and require${oth > 1 ? '' : 's'} separate classification.`);
-      const store_ = tagged.filter(t => !['OTR Mistake', ...OTHER].includes(t.reason));
-      L.push('', 'TOP COST DRIVERS'); (store_.length ? store_ : []).forEach(t => L.push(bullet(t))); if (!store_.length) L.push('• No store-side cases identified in the reviewed top cases.');
-      if (ot) { L.push('', 'OTR-RELATED CASES'); ot.forEach(t => L.push(bullet(t))); }
-      const othT = tagged.filter(t => OTHER.includes(t.reason));
-      if (othT.length) { L.push('', 'OTHER / PENDING CASES'); othT.forEach(t => L.push(bullet(t))); }
-      if (m === 'quality' && this.state.perish === 'All') {
-        const npRows = sc.rows.filter(r => isNP(r.perish, r.gl)), npV = npRows.reduce((s, r) => s + r.usd, 0);
-        L.push('', 'NON-PERISHABLE CONTRIBUTION');
-        L.push(`Non-perishable items contributed ${usd(npV)} (${pct(total ? npV / total : 0)}) of the total quality concession value; perishable items contributed ${usd(total - npV)} (${pct(total ? (total - npV) / total : 0)}).`);
-        this.npAsins(sc).slice(0, this.state.topN).forEach(a => L.push(`• ${a.asin} – ${shortName(a.item)} – ${usd(a.usd)} (${pct(total ? a.usd / total : 0)} of quality, ${a.cases} case${a.cases > 1 ? 's' : ''})`));
-      }
-      L.push('', 'DEFECT CONTRIBUTION SUMMARY', `• Total ${M.noun} concession value: ${usd(total)}`, `• Contribution to total concessions: ${pct(contrib)}`);
-      if (gms > 0) L.push(`• ${cap(M.noun)} value as % of GMS: ${pct2(total / gms)}`);
-      Object.keys(byReason).forEach(r => L.push(`• ${r}: ${byReason[r].length} case${byReason[r].length > 1 ? 's' : ''}, ${usd(sumOf(byReason[r]))} (${pct(topV ? sumOf(byReason[r]) / topV : 0)} of reviewed value)`));
-      L.push('', 'CONCLUSION AND ACTION PLAN');
-      let c = `${cap(M.noun)} defects contributed ${pct(contrib)} of the total concession value in ${wk}, with a total value of ${usd(total)}.`;
-      if (pk) c += ` CCTV verification identified picker-related errors (${usd(sumOf(pk))}) where ${m === 'missing' ? 'associates did not pack items into the correct order bags and left them on the packing table' : m === 'wrong' ? 'items were not verified against the order before packing' : 'items were packed without a quality check'}.`;
-      if (ot) c += ' For cases where CCTV confirmed correct picking, packing, and handover to the DA, the OTR team must investigate the handover and delivery process to determine where the issue occurred.';
-      L.push(c);
+      // Format: impact line, concentration, primary root causes, ASIN-level findings grouped by reason
+      const units = sc.rows.reduce((a, r) => a + (r.units || 0), 0), orders = new Set(sc.rows.map(r => r.order).filter(Boolean)).size;
+      const word = m === 'missing' ? 'Missing' : m === 'wrong' ? 'Wrong Item' : 'Quality';
+      const P = v => Math.round(topV ? v / topV * 100 : 0) + '%';
+      const GROUPS = [
+        ['OTR Mistake', v => `OTR: ~${amt(v.v)} (~${P(v.v)} of analyzed Top ${top.length} value) verified via CCTV as correctly picked and packed at UTR, shared with OTR team with CCTV link for further investigation.`, 'Escalated to OTR (UTR Verified Picked & Packed via CCTV)'],
+        ['Virtual Scan', v => `Virtual Scanning / Process Bypassing: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where items were scanned virtually without physical pick.`, 'Virtual Scanning Cases (Escalated to 3P Vendor)'],
+        ['Picker Mistake', v => m === 'missing' ? `Pick/Pack Omission (UTR Operator Error): ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where items were physically picked but left out during packing.` : `Picker Mistake (UTR Operator Error): ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where ${m === 'wrong' ? 'the wrong item was picked and not caught at packing' : 'items were packed without a quality check'}.`, m === 'missing' ? 'UTR Packing Omission (Physical Loss at Packing Station)' : 'UTR Picker Mistake'],
+        ['Blind Spot', v => `Blind Spot: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where the pick / pack area is not covered by CCTV, so the case could not be verified.`, 'Blind Spot Cases (Not Verifiable on CCTV)'],
+        ['VOC / Concession Reason Mismatch', v => `VOC / Concession Reason Mismatch: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where the customer VOC does not match the concession reason bucket.`, 'VOC and Concession Reason Not Matching'],
+      ];
+      const known = GROUPS.map(g => g[0]);
+      Object.keys(byReason).filter(r => !known.includes(r) && r !== PENDING).forEach(r => GROUPS.push([r, v => `${r}: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value).`, r]));
+      const used = GROUPS.filter(g => byReason[g[0]] && g[0] !== PENDING).sort((x, y) => sumOf(byReason[y[0]]) - sumOf(byReason[x[0]]));
+      const nm = it => { const t = String(it.item || '').split('|')[0].trim(); return t ? (t.length > 100 ? t.slice(0, 100).trim() : t) : '[Not Specified]'; };
+      L.length = 0;
+      L.push(`Total ${word} Concessions Impact: ${amt(total)} | ${units} Units | ${orders} Orders`, '');
+      L.push(`Top ${top.length} ASINs Concentration: Account for ${Math.round(total ? topV / total * 100 : 0)}% of the total concession value.`, '');
+      L.push('Primary Root Causes:', '');
+      used.forEach(g => { L.push(g[1]({ v: sumOf(byReason[g[0]]) }), ''); });
+      if (!used.length) L.push('No reasons tagged yet for the top cases.', '');
+      L.push(`ASIN-Level Findings (Top ${top.length} Breakdown)`);
+      used.forEach((g, i) => {
+        L.push(`*${String.fromCharCode(65 + i)}. ${g[2]}`);
+        byReason[g[0]].slice().sort((x, y) => y.it.usd - x.it.usd).forEach(t => L.push(`${t.it.asin} - ${nm(t.it)} - ${n2(t.it.usd)}`));
+        L.push('');
+      });
+      while (L.length && L[L.length - 1] === '') L.pop();
+      return L.join('\n');
     } else if (M.kind === 'whd') {
       const units = items.reduce((s, x) => s + x.units, 0), tgt = this.state.whdTarget;
       const status = gms > 0 && tgt ? (total / gms > tgt ? 'BREACH' : 'ON TRACK') : '';
@@ -706,11 +732,14 @@ class Component extends DCLogic {
       onRestore: () => { const r = {}; Object.keys(st.removed || {}).forEach(k => { if (!k.startsWith(m + '|')) r[k] = st.removed[k]; }); this.setState({ removed: r, report: null }); },
       whlTabs: ['All losses', 'Missing', 'Found', 'Transship In'].map(p => ({ label: p, ...tab(p === (st.whlType || 'All losses')), onClick: () => this.setState({ whlType: p, report: null, pasteMsg: '' }) })),
       perishTabs: ['All', 'Perishable', 'Non-perishable'].map(p => ({ label: p, ...tab(p === st.perish), onClick: () => this.setState({ perish: p, report: null }) })),
+      curTabs: ['USD', 'AED'].map(c => ({ label: c, ...tab(c === (st.cur || 'USD')), onClick: () => this.setState({ cur: c, report: null }) })),
+      curNote: (st.cur === 'AED' && CUR !== 'AED') ? 'No AED value column in this file, showing USD' : '',
+      curLabel: CUR, topByLabel: 'Top by ' + CUR + ' value',
       topTabs: [5, 10, 15, 20].map(n => ({ label: 'Top ' + n, ...tab(n === st.topN), onClick: () => this.setState({ topN: n, report: null }) })),
       store: st.store, storeOptions: stores.length ? [...stores, 'All stores'] : [''], onStore: e => this.setState({ store: e.target.value, report: null }),
       week: st.week, weekOptions: ['All weeks', ...weeks], onWeek: e => this.setState({ week: e.target.value, report: null }),
       stats,
-      topTitle: `Top ${st.topN} ${M.label} ${M.kind === 'conc' ? 'cases' : 'ASINs'} by USD value`,
+      topTitle: `Top ${st.topN} ${M.label} ${M.kind === 'conc' ? 'cases' : 'ASINs'} by ${CUR} value`,
       topNote: sc.items.length ? `${sc.items.length} total · ${usd(sc.total)}` : '',
       idHead: M.kind === 'conc' ? 'Order ID' : (m === 'whl' && st.whlType === 'Transship In' ? 'TS ID' : 'ASIN'),
       reasonOptions: [PENDING, ...REASONS[m]],
@@ -738,11 +767,11 @@ class Component extends DCLogic {
       onCopy: () => { navigator.clipboard.writeText(report).then(() => this.flash('RCA copied'), () => this.flash('Copy blocked — select the text and copy')); },
       onExcel: () => {
         if (!top.length) return this.flash('Nothing to export');
-        const rows = top.map((it, i) => { const t = this.tagOf(it); return { Rank: i + 1, ...(m === 'whl' ? { 'TS ID': it.tsids ? [...it.tsids].join(', ') : '', 'Tote ID': it.totes ? [...it.totes].join(', ') : '', 'Event date & time': it.evts ? [...it.evts].sort().join(', ') : '' } : {}), [M.kind === 'conc' ? 'Order ID' : 'ASIN']: it.id, ASIN: it.asin, Item: String(it.item || ''), 'USD': +it.usd.toFixed(2), 'Share %': +((sc.total ? it.usd / sc.total : 0) * 100).toFixed(1), Units: it.units, Perishable: isNP(it.perish, it.gl) ? 'Non-perishable' : 'Perishable', 'Picker ID': it.pickers ? [...it.pickers].join(', ') : '', Reason: t.reason, 'Sub-reason': t.sub, RCA: lineFor(m, it, t.reason, t.sub) }; });
+        const rows = top.map((it, i) => { const t = this.tagOf(it); return { Rank: i + 1, ...(m === 'whl' ? { 'TS ID': it.tsids ? [...it.tsids].join(', ') : '', 'Tote ID': it.totes ? [...it.totes].join(', ') : '', 'Event date & time': it.evts ? [...it.evts].sort().join(', ') : '' } : {}), [M.kind === 'conc' ? 'Order ID' : 'ASIN']: it.id, ASIN: it.asin, Item: String(it.item || ''), [CUR]: +it.usd.toFixed(2), 'Share %': +((sc.total ? it.usd / sc.total : 0) * 100).toFixed(1), Units: it.units, Perishable: isNP(it.perish, it.gl) ? 'Non-perishable' : 'Perishable', 'Picker ID': it.pickers ? [...it.pickers].join(', ') : '', Reason: t.reason, 'Sub-reason': t.sub, RCA: lineFor(m, it, t.reason, t.sub) }; });
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Top ' + st.topN);
-        if (np.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(np.map((a, i) => ({ Rank: i + 1, ASIN: a.asin, Item: String(a.item || ''), Cases: a.cases, USD: +a.usd.toFixed(2), '% of quality': +((sc.total ? a.usd / sc.total : 0) * 100).toFixed(1) }))), 'Non-perishable');
-        if (lanes.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lanes.map((l, i) => ({ Rank: i + 1, Source: l.src, 'Destination(s)': [...l.dests].join(', '), Transships: l.ts.size, Units: l.units, USD: +l.usd.toFixed(2), 'Share %': +((laneV ? l.usd / laneV : 0) * 100).toFixed(1) }))), 'By Transship');
+        if (np.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(np.map((a, i) => ({ Rank: i + 1, ASIN: a.asin, Item: String(a.item || ''), Cases: a.cases, [CUR]: +a.usd.toFixed(2), '% of quality': +((sc.total ? a.usd / sc.total : 0) * 100).toFixed(1) }))), 'Non-perishable');
+        if (lanes.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lanes.map((l, i) => ({ Rank: i + 1, Source: l.src, 'Destination(s)': [...l.dests].join(', '), Transships: l.ts.size, Units: l.units, [CUR]: +l.usd.toFixed(2), 'Share %': +((laneV ? l.usd / laneV : 0) * 100).toFixed(1) }))), 'By Transship');
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(report.split('\n').map(l => [l])), 'RCA');
         XLSX.writeFile(wb, `${M.label.replace(/\s/g, '_')}_RCA_${st.store || 'store'}.xlsx`);
       },
