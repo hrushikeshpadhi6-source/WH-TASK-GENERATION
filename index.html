@@ -1989,6 +1989,7 @@ function dismissWelcome() {
   var ov = document.getElementById('welcome-overlay');
   if (ov) ov.style.display = 'none';
   setTimeout(function(){
+    if (window.dmsHomeCfg && window.dmsHomeCfg().feedbackPopup === false) return;
     var fb = document.getElementById('feedback-overlay');
     if (fb) fb.style.display = 'flex';
   }, 350);
@@ -2251,10 +2252,9 @@ window.feedbackAdminClear=async function(){
 
 <div class="dashboard">
   <div class="dash-hero">
-    <div class="hero-tag">⚡ Dark Store Management System</div>
+    <div class="gwc-anim" id="hero-gwc"><svg class="gwc-svg" viewBox="0 0 420 175" role="img" aria-label="GWC Delivering Logistics Innovation"><defs><linearGradient id="gwcDot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E88E5"/><stop offset="1" stop-color="#2BD4C8"/></linearGradient><linearGradient id="gwcShine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="gwcClip"><text x="22" y="118" font-size="112">GWC</text></clipPath></defs><text class="gwc-word" x="22" y="118" font-size="112">GWC</text><g clip-path="url(#gwcClip)"><rect class="gwc-shine" x="-140" y="0" width="110" height="140" fill="url(#gwcShine)"/></g><g class="gd" style="animation-delay:0.00s"><rect class="gdr" x="318" y="14" width="8" height="8" rx="1.5" transform="rotate(45 322 18)" style="animation-delay:0.00s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.00s"><rect class="gdr" x="318" y="80" width="8" height="8" rx="1.5" transform="rotate(45 322 84)" style="animation-delay:0.00s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="14" width="8" height="8" rx="1.5" transform="rotate(45 334 18)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="25" width="8" height="8" rx="1.5" transform="rotate(45 334 29)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="69" width="8" height="8" rx="1.5" transform="rotate(45 334 73)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="80" width="8" height="8" rx="1.5" transform="rotate(45 334 84)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="25" width="8" height="8" rx="1.5" transform="rotate(45 346 29)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="36" width="8" height="8" rx="1.5" transform="rotate(45 346 40)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="58" width="8" height="8" rx="1.5" transform="rotate(45 346 62)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="69" width="8" height="8" rx="1.5" transform="rotate(45 346 73)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.27s"><rect class="gdr" x="354" y="36" width="8" height="8" rx="1.5" transform="rotate(45 358 40)" style="animation-delay:0.36s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.27s"><rect class="gdr" x="354" y="47" width="8" height="8" rx="1.5" transform="rotate(45 358 51)" style="animation-delay:0.36s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.27s"><rect class="gdr" x="354" y="58" width="8" height="8" rx="1.5" transform="rotate(45 358 62)" style="animation-delay:0.36s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.36s"><rect class="gdr" x="366" y="47" width="8" height="8" rx="1.5" transform="rotate(45 370 51)" style="animation-delay:0.48s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.45s"><rect class="gdr" x="378" y="47" width="8" height="8" rx="1.5" transform="rotate(45 382 51)" style="animation-delay:0.60s" fill="url(#gwcDot)"/></g><line class="gwc-line" x1="26" y1="138" x2="318" y2="138"/><text class="gwc-sub" x="172" y="162" text-anchor="middle">Delivering Logistics Innovation</text></svg></div>
 
     <h1>Dark Store<br>Management System</h1>
-    <p>Upload your inventory, select a task, generate print-ready sheets for your warehouse team — instantly.</p>
     <div id="home-view-switch" role="group" aria-label="Home view">
       <button type="button" data-v="clock" onclick="PMTD.setView('clock')">📅 Today</button>
       <button type="button" data-v="mtd" onclick="PMTD.setView('mtd')">📊 Performance MTD</button>
@@ -19158,6 +19158,32 @@ function handleScanningASIN(e) {
         <span id="ann-save-status" style="margin-left:12px;font-size:12px;color:#10B981;"></span>
       </div>
     </div>
+    <!-- ── HOME DISPLAY ──────────────────────────────────── -->
+    <div style="background:rgba(26,25,40,0.8);border:1px solid #2e2c45;border-radius:16px;overflow:hidden;margin-bottom:28px;">
+      <div style="padding:18px 24px;border-bottom:1px solid #2e2c45;">
+        <div style="font-size:14px;font-weight:700;color:#fff;">🏠 Home Display</div>
+        <div style="font-size:12px;color:#8b8aad;margin-top:4px;">Applies live to every user. You (admin) always see both unless you turn on the preview below.</div>
+      </div>
+      <div style="padding:18px 24px;display:flex;flex-direction:column;gap:16px;">
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;">
+          <span><span style="display:block;font-size:13px;font-weight:700;color:#e8e6ff;">📅 Show Today to users</span><span style="display:block;font-size:11.5px;color:#8b8aad;margin-top:3px;">Attendance D-1 and the GWC forecast card</span></span>
+          <input type="checkbox" id="hc-today" onchange="dmsHomeCfgSave()" style="width:20px;height:20px;accent-color:#10B981;cursor:pointer;">
+        </label>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;">
+          <span><span style="display:block;font-size:13px;font-weight:700;color:#e8e6ff;">📊 Show Performance MTD to users</span><span style="display:block;font-size:11.5px;color:#8b8aad;margin-top:3px;">Both ON: users get the Today / MTD buttons. Both OFF: only the logo and tools</span></span>
+          <input type="checkbox" id="hc-mtd" onchange="dmsHomeCfgSave()" style="width:20px;height:20px;accent-color:#10B981;cursor:pointer;">
+        </label>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;">
+          <span><span style="display:block;font-size:13px;font-weight:700;color:#e8e6ff;">💬 Show feedback popup</span><span style="display:block;font-size:11.5px;color:#8b8aad;margin-top:3px;">"Which feature do you like most?" after the welcome popup</span></span>
+          <input type="checkbox" id="hc-fb" onchange="dmsHomeCfgSave()" style="width:20px;height:20px;accent-color:#10B981;cursor:pointer;">
+        </label>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;padding-top:14px;border-top:1px dashed #2e2c45;">
+          <span><span style="display:block;font-size:13px;font-weight:700;color:#e8e6ff;">👁️ Preview as user</span><span style="display:block;font-size:11.5px;color:#8b8aad;margin-top:3px;">Only on this computer, for you. Users are not affected</span></span>
+          <input type="checkbox" id="hc-prev" onchange="dmsHomePreview(this.checked)" style="width:20px;height:20px;accent-color:#F59E0B;cursor:pointer;">
+        </label>
+        <span id="hc-status" style="font-size:12px;color:#10B981;min-height:14px;"></span>
+      </div>
+    </div>
     <!-- ── MAINTENANCE MODE ──────────────────────────────────── -->
     <div style="background:rgba(26,25,40,0.8);border:1px solid #2e2c45;border-radius:16px;overflow:hidden;margin-bottom:28px;">
       <div style="padding:18px 24px;border-bottom:1px solid #2e2c45;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
@@ -23157,6 +23183,25 @@ window.FCLIB=(function(){
 #home-view-switch button.on{background:#2563EB;border-color:#2563EB;color:#fff;}
 #perf-mtd{width:100%;margin-bottom:32px;background:#0F172A;border:1px solid #1E293B;border-radius:20px;padding:18px 22px;color:#fff;font-family:Inter,Arial,sans-serif;}
 #perf-mtd .pm-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+#perf-mtd .pm-gwc{position:relative;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:hidden;}
+.gwc-anim .gwc-svg{width:min(460px,90%);height:auto;overflow:visible;}
+.gwc-anim .gwc-word{font-family:'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif;font-weight:900;letter-spacing:-4px;fill:#4CB848;fill-opacity:0;stroke:#4CB848;stroke-width:2.5;stroke-dasharray:640;stroke-dashoffset:640;animation:gwcDraw 7s ease-in-out infinite;}
+.gwc-anim .gwc-shine{animation:gwcShine 7s ease-in-out infinite;}
+.gwc-anim .gd{opacity:0;transform-box:fill-box;transform-origin:center;animation:gwcDotIn 7s ease-out infinite;}
+.gwc-anim .gdr{transform-box:fill-box;transform-origin:center;animation:gwcDotWave 1.4s ease-in-out infinite;}
+.gwc-anim .gwc-line{stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:300;stroke-dashoffset:300;animation:gwcLine 7s ease-in-out infinite;}
+.gwc-anim .gwc-sub{font-family:'Segoe UI',Arial,sans-serif;font-size:16px;fill:#9aa3ad;opacity:0;letter-spacing:6px;animation:gwcSub 7s ease-out infinite;}
+#perf-mtd .pm-gwc-tag{font-family:'Segoe UI',Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:#10B981;opacity:0;animation:gwcTag 7s ease-out infinite;}
+.gwc-anim{display:flex;justify-content:center;margin:0 auto 4px;}
+.dash-hero .gwc-anim .gwc-svg{width:min(330px,78%);}
+@keyframes gwcDraw{0%{stroke-dashoffset:640;fill-opacity:0;opacity:1;}24%{stroke-dashoffset:0;fill-opacity:0;}34%{fill-opacity:1;stroke-width:0;}88%{fill-opacity:1;opacity:1;}96%,100%{fill-opacity:1;stroke-width:0;stroke-dashoffset:0;opacity:0;}}
+@keyframes gwcShine{0%,40%{transform:translateX(0);}58%{transform:translateX(480px);}100%{transform:translateX(480px);}}
+@keyframes gwcDotIn{0%,26%{opacity:0;transform:translateX(-26px) scale(.3);}36%{opacity:1;transform:translateX(0) scale(1.15);}40%{transform:scale(1);}88%{opacity:1;transform:translateX(0);}96%,100%{opacity:0;transform:translateX(30px);}}
+@keyframes gwcDotWave{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.7);}}
+@keyframes gwcLine{0%,36%{stroke-dashoffset:300;opacity:1;}48%{stroke-dashoffset:0;}88%{opacity:1;}96%,100%{stroke-dashoffset:0;opacity:0;}}
+@keyframes gwcSub{0%,44%{opacity:0;letter-spacing:6px;}56%{opacity:1;letter-spacing:.5px;}88%{opacity:1;}96%,100%{opacity:0;letter-spacing:.5px;}}
+@keyframes gwcTag{0%,56%{opacity:0;transform:translateY(8px);}64%{opacity:1;transform:translateY(0);}88%{opacity:1;}96%,100%{opacity:0;}}
+@media (prefers-reduced-motion:reduce){.gwc-anim .gwc-word,.gwc-anim .gd,.gwc-anim .gwc-line,.gwc-anim .gwc-sub,#perf-mtd .pm-gwc-tag{animation:none;opacity:1;fill-opacity:1;stroke-dashoffset:0;}}
 #perf-mtd .pm-logo{background:#fff;border-radius:10px;padding:4px 8px;display:flex;align-items:center;}
 #perf-mtd .pm-logo img{height:34px;width:auto;display:block;}
 #perf-mtd .pm-title{font-size:17px;font-weight:800;}
@@ -23242,7 +23287,12 @@ window.PMTD=(function(){
     return '<div class="pm-td '+cls+'">'+(d>0?'▲ +':d<0?'▼ ':'')+d.toFixed(1)+'% vs before</div>';
   }
   function stores(){ var o={}; Object.keys(SM||{}).forEach(function(d){ Object.keys(SM[d]).forEach(function(s){ o[s]=1; }); }); return Object.keys(o).sort(); }
+  function paintLogo(){
+    var box=$('perf-mtd'); if(!box) return;
+    box.innerHTML='<div class="pm-gwc"><svg class="gwc-svg" viewBox="0 0 420 175" role="img" aria-label="GWC Delivering Logistics Innovation"><defs><linearGradient id="gwcDot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E88E5"/><stop offset="1" stop-color="#2BD4C8"/></linearGradient><linearGradient id="gwcShine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="gwcClip"><text x="22" y="118" font-size="112">GWC</text></clipPath></defs><text class="gwc-word" x="22" y="118" font-size="112">GWC</text><g clip-path="url(#gwcClip)"><rect class="gwc-shine" x="-140" y="0" width="110" height="140" fill="url(#gwcShine)"/></g><g class="gd" style="animation-delay:0.00s"><rect class="gdr" x="318" y="14" width="8" height="8" rx="1.5" transform="rotate(45 322 18)" style="animation-delay:0.00s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.00s"><rect class="gdr" x="318" y="80" width="8" height="8" rx="1.5" transform="rotate(45 322 84)" style="animation-delay:0.00s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="14" width="8" height="8" rx="1.5" transform="rotate(45 334 18)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="25" width="8" height="8" rx="1.5" transform="rotate(45 334 29)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="69" width="8" height="8" rx="1.5" transform="rotate(45 334 73)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.09s"><rect class="gdr" x="330" y="80" width="8" height="8" rx="1.5" transform="rotate(45 334 84)" style="animation-delay:0.12s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="25" width="8" height="8" rx="1.5" transform="rotate(45 346 29)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="36" width="8" height="8" rx="1.5" transform="rotate(45 346 40)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="58" width="8" height="8" rx="1.5" transform="rotate(45 346 62)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.18s"><rect class="gdr" x="342" y="69" width="8" height="8" rx="1.5" transform="rotate(45 346 73)" style="animation-delay:0.24s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.27s"><rect class="gdr" x="354" y="36" width="8" height="8" rx="1.5" transform="rotate(45 358 40)" style="animation-delay:0.36s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.27s"><rect class="gdr" x="354" y="47" width="8" height="8" rx="1.5" transform="rotate(45 358 51)" style="animation-delay:0.36s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.27s"><rect class="gdr" x="354" y="58" width="8" height="8" rx="1.5" transform="rotate(45 358 62)" style="animation-delay:0.36s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.36s"><rect class="gdr" x="366" y="47" width="8" height="8" rx="1.5" transform="rotate(45 370 51)" style="animation-delay:0.48s" fill="url(#gwcDot)"/></g><g class="gd" style="animation-delay:0.45s"><rect class="gdr" x="378" y="47" width="8" height="8" rx="1.5" transform="rotate(45 382 51)" style="animation-delay:0.60s" fill="url(#gwcDot)"/></g><line class="gwc-line" x1="26" y1="138" x2="318" y2="138"/><text class="gwc-sub" x="172" y="162" text-anchor="middle">Delivering Logistics Innovation</text></svg><div class="pm-gwc-tag">Delivering Excellence, Every Order</div></div>';
+  }
   function render(msg){
+    if(window.dmsHomeLocked&&dmsHomeLocked()) return;
     var box=$('perf-mtd'); if(!box) return; var r=range(), pr=prevRange(r);
     var stOpts='<option value="ALL">All stores</option>'+stores().map(function(s){ return '<option'+(s===STATE.store?' selected':'')+'>'+s+'</option>'; }).join('');
     var h='<div class="pm-head"><div class="pm-logo"><img src="'+LOGO+'" alt="GWC"></div><div><div class="pm-title">📊 Performance MTD</div>'+
@@ -23280,6 +23330,10 @@ window.PMTD=(function(){
   }
   function setView(v){
     var clock=$('live-clock'), pm=$('perf-mtd'); if(!clock||!pm) return;
+    var al=window.dmsHomeAllow?dmsHomeAllow():{today:true,mtd:true}, sw=$('home-view-switch');
+    if(sw) sw.style.display=(al.today&&al.mtd)?'':'none';
+    if(!al.mtd) v='clock'; else if(!al.today) v='mtd';
+    if(!al.today&&!al.mtd){ clock.style.display='none'; pm.style.display='none'; return; }
     clock.style.display=v==='mtd'?'none':''; pm.style.display=v==='mtd'?'':'none';
     [].forEach.call(document.querySelectorAll('#home-view-switch button'),function(b){ b.classList.toggle('on',b.getAttribute('data-v')===v); });
     try{ localStorage.setItem('dms_home_view',v); }catch(e){}
@@ -23287,7 +23341,52 @@ window.PMTD=(function(){
   }
   function init(){ var v='clock'; try{ v=localStorage.getItem('dms_home_view')||'clock'; }catch(e){} setView(v); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,0); }); else setTimeout(init,0);
-  return {setView:setView,load:load,render:render,_agg:agg,_set:function(sm,st){ SM=sm; if(st) STATE=Object.assign(STATE,st); }};
+  return {setView:setView,load:load,render:render,refresh:function(){ var v='clock'; try{ v=localStorage.getItem('dms_home_view')||'clock'; }catch(e){} setView(v); },_agg:agg,_set:function(sm,st){ SM=sm; if(st) STATE=Object.assign(STATE,st); }};
+})();
+</script>
+<script>
+/* Home Display settings: app_settings/home_display { mtdForUsers, feedbackPopup } set by admin, live for everyone */
+(function(){
+  var KEY='dms_home_cfg', CFG={mtdForUsers:false, todayForUsers:true, feedbackPopup:true}, unsub=null;
+  try{ CFG=Object.assign(CFG, JSON.parse(localStorage.getItem(KEY)||'{}')||{}); }catch(e){}
+  function isAdmin(){ try{ return typeof maintCurrentIsAdmin==='function' && maintCurrentIsAdmin(); }catch(e){ return false; } }
+  window.dmsHomeCfg=function(){ return CFG; };
+  var PREV=false; try{ PREV=localStorage.getItem('dms_home_logo_preview')==='1'; }catch(e){}
+  window.dmsHomeAllow=function(){ var u=!isAdmin()||PREV; return u ? {today:CFG.todayForUsers!==false, mtd:!!CFG.mtdForUsers} : {today:true, mtd:true}; };
+  window.dmsHomeLocked=function(){ return !dmsHomeAllow().mtd; };
+  window.dmsHomePreview=function(on){ PREV=!!on; try{ localStorage.setItem('dms_home_logo_preview',PREV?'1':'0'); }catch(e){}
+    try{ if(PREV) localStorage.setItem('dms_home_view','mtd'); }catch(e){} apply();
+    var st=document.getElementById('hc-status'); if(st){ st.style.color='#10B981'; st.textContent=PREV?'👁️ Preview on: Home now shows what users see':'Preview off'; setTimeout(function(){ st.textContent=''; },3000); } };
+  function paintSwitch(){
+    var b=document.querySelector('#home-view-switch button[data-v="mtd"]');
+    if(b) b.textContent='📊 Performance MTD';
+    var m=document.getElementById('hc-mtd'), f=document.getElementById('hc-fb');
+    if(m) m.checked=!!CFG.mtdForUsers; if(f) f.checked=CFG.feedbackPopup!==false;
+    var td=document.getElementById('hc-today'); if(td) td.checked=CFG.todayForUsers!==false;
+    var pv=document.getElementById('hc-prev'); if(pv) pv.checked=PREV;
+  }
+  function apply(){ paintSwitch(); if(window.PMTD&&PMTD.refresh) PMTD.refresh(); }
+  window.dmsHomeCfgApply=apply;
+  function listen(){
+    if(unsub||!window.FIREBASE_READY||!window.fbDB) return;
+    try{ unsub=fbDB.collection('app_settings').doc('home_display').onSnapshot(function(d){
+      var v=d.exists?d.data():{}; CFG={mtdForUsers:!!v.mtdForUsers, todayForUsers:v.todayForUsers!==false, feedbackPopup:v.feedbackPopup!==false};
+      try{ localStorage.setItem(KEY,JSON.stringify(CFG)); }catch(e){} apply();
+    },function(){}); }catch(e){}
+  }
+  window.dmsHomeCfgSave=function(){
+    if(!isAdmin()){ paintSwitch(); return; }
+    var m=document.getElementById('hc-mtd'), td=document.getElementById('hc-today'), f=document.getElementById('hc-fb'), st=document.getElementById('hc-status');
+    var n={mtdForUsers:!!(m&&m.checked), todayForUsers:!!(td&&td.checked), feedbackPopup:!!(f&&f.checked), updatedAt:Date.now()};
+    CFG={mtdForUsers:n.mtdForUsers, todayForUsers:n.todayForUsers, feedbackPopup:n.feedbackPopup}; try{ localStorage.setItem(KEY,JSON.stringify(CFG)); }catch(e){} apply();
+    if(!window.FIREBASE_READY||!window.fbDB){ if(st) st.textContent='Saved on this device only (offline)'; return; }
+    fbDB.collection('app_settings').doc('home_display').set(n).then(function(){ if(st){ st.textContent='✅ Saved, live for all users'; setTimeout(function(){ st.textContent=''; },2500); } })
+      .catch(function(e){ if(st){ st.style.color='#f87171'; st.textContent='Save failed: '+(e&&e.message||e); } });
+  };
+  // re-check when login / role state changes (toolVisApply runs on those)
+  if(typeof toolVisApply==='function'){ var _t=toolVisApply; toolVisApply=function(){ var r=_t.apply(this,arguments); try{ listen(); apply(); }catch(e){} return r; }; }
+  var tries=0, iv=setInterval(function(){ listen(); if(unsub||++tries>40){ clearInterval(iv); } },500);
+  setTimeout(apply,30);
 })();
 </script>
 
@@ -23335,8 +23434,8 @@ window.ATTD1=(function(){
   var CFG={apiKey:"AIzaSyDcxK2x1xeFftXX6Xg1tXoGs1WVpV5YY9k",authDomain:"darkstore-attendance.firebaseapp.com",projectId:"darkstore-attendance",storageBucket:"darkstore-attendance.firebasestorage.app",messagingSenderId:"675191225861",appId:"1:675191225861:web:67b88319db36e96e89e66c"};
   var SHIFTS=['DAY','EVENING','NIGHT'], SL={DAY:'Day',EVENING:'Evening',NIGHT:'Night'}, db=null, busy=false, last=0;
   // Reads: yesterday's data hardly changes, so one load (~21 reads on the attendance Firebase) is kept in this browser
-  // for an hour and shared by every DMS tab. The refresh button forces a fresh load.
-  var CACHE='dms_att_d1', TTL=60*60e3, LINK='';
+  // for 6 hours and shared by every DMS tab (about 4 loads a day per computer). The refresh button forces a fresh load.
+  var CACHE='dms_att_d1', TTL=6*60*60e3, LINK='';
   try{ LINK=localStorage.getItem('dms_att_link')||''; }catch(e){}
   function isAdm(){ try{ var u=window.fbAuth&&fbAuth.currentUser; return !!u && String(u.email||'').toLowerCase()===String(window.ADMIN_EMAIL||'').toLowerCase(); }catch(e){ return false; } }
   function loadLink(){ try{ if(!(window.FIREBASE_READY&&window.fbDB)) return;
