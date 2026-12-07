@@ -671,6 +671,9 @@ footer {
 .page { padding-bottom: 0; }
 .task-page { padding-bottom: 0 !important; }
 footer span { color:var(--accent); }
+/* Main footer only on Home; tool pages have their own footer at the bottom (stops a copy showing at the top) */
+#app-shell > footer{display:none !important;}
+#app-shell:has(#page-dashboard.active) > footer{display:flex !important;}
 #page-home { padding-bottom: 0; }
 #page-voc  { padding-bottom: 0; }
 .filter-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
