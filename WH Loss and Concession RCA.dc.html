@@ -330,13 +330,15 @@ const METRICS = {
   missing: { label: 'Item Missing', kind: 'conc', match: 'missing', title: 'Concessions – Item Missing', noun: 'item-missing' },
   wrong: { label: 'Wrong Item', kind: 'conc', match: 'wrong', title: 'Concessions – Wrong Item', noun: 'wrong-item' },
   quality: { label: 'Quality', kind: 'conc', match: 'quality', title: 'Concessions – Quality', noun: 'quality' },
+  egg: { label: 'Egg', kind: 'conc', match: 'egg', egg: true, title: 'Concessions – Egg', noun: 'egg' },
   whd: { label: 'WHD', kind: 'whd', title: 'Warehouse Damage (WHD)', noun: 'warehouse damage' },
   whl: { label: 'WHL', kind: 'whl', title: 'Warehouse Loss (WHL)', noun: 'warehouse loss' }
 };
 const REASONS = {
-  missing: ['Picker Mistake', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Duplicate Order', 'Not Identified'],
-  wrong: ['Picker Mistake', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Catalog Issue', 'Customer Confused', 'Not Identified'],
-  quality: ['Vendor Issue', 'Customer Expectation', 'Picker Mistake', 'Expiry / Shelf Life', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Not Identified'],
+  missing: ['Picker Mistake', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Missing Parts / Accessories', 'Customer Abuse', 'Duplicate Order', 'Not Identified'],
+  wrong: ['Picker Mistake', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Catalog Issue', 'Customer Confused', 'Customer Abuse', 'Not Identified'],
+  quality: ['Vendor Issue', 'Customer Expectation', 'Picker Mistake', 'Expiry / Shelf Life', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Customer Abuse', 'Not Identified'],
+  egg: ['Vendor Issue', 'Picker Mistake', 'Handling Damage', 'Expiry / Shelf Life', 'OTR Mistake', 'Virtual Scan', 'Blind Spot', 'VOC / Concession Reason Mismatch', 'Customer Abuse', 'Not Identified'],
   whd: ['Handling Damage', 'Vendor Damage', 'Expiry', 'Leakage', 'Not Identified'],
   whl: ['Stow Error', 'Pick Error', 'Inventory Adjustment', 'Transship Loss', 'Not Identified']
 };
@@ -359,6 +361,9 @@ const cap = s => { s = String(s || '').trim(); return s ? s[0].toUpperCase() + s
 const sent = s => { s = cap(s); return s && !/[.!?]$/.test(s) ? s + '.' : s; };
 const FOOD_GL = /grocery|prepared|perishable|produce|fresh|food|beverage/i;
 const isNP = p => /non/i.test(String(p || ''));
+const isEgg = r => /\beggs?\b/i.test(String(r.item || '')) || /\beggs?\b/i.test(String(r.gl || ''));
+const isProduce = r => /produce|fruit|vegetable|veg\b/i.test(String(r.gl || ''));
+const isGrocery = r => /grocery|pantry|food|beverage/i.test(String(r.gl || ''));
 
 function mapReason(t, m) {
   const s = String(t || '').toLowerCase().trim(), opts = REASONS[m];
@@ -409,6 +414,8 @@ function lineFor(m, it, reason, sub) {
       if (m === 'quality') return 'The item was handed over to the DA in good condition. The damage appears to have occurred during delivery; OTR investigation required.' + note;
       if (m === 'wrong') return 'CCTV confirmed the correct item was picked, packed, and handed over to the DA. OTR investigation required to identify the item mix-up.' + note;
       return 'CCTV confirmed correct picking, packing, and handover to the DA. OTR/post-handover validation required.' + note;
+    case 'Customer Abuse': return 'Flagged as customer abuse (ops non-controllable).' + note;
+    case 'Missing Parts / Accessories': return 'Missing parts or accessories from the vendor pack (ops non-controllable).' + note;
     case 'Virtual Scan': return 'The item was scanned virtually without a physical pick (process bypassed); escalated to the 3P vendor.' + note;
     case 'Blind Spot': return 'The pick / pack area for this order is a CCTV blind spot, so the case could not be verified on camera.' + note;
     case 'VOC / Concession Reason Mismatch': return 'The customer VOC does not match the concession reason bucket; reclassification requested.' + note;
@@ -434,6 +441,8 @@ function lineFor(m, it, reason, sub) {
 const ACTIONS = {
   'Picker Mistake': { missing: 'Picker mistakes: Ensure all picked items are packed into the correct order bags. Associates must verify the item count and check the packing table before closing each order.', wrong: 'Picker mistakes: Associates must scan and verify each item against the order before packing. Similar-looking items are to be separated in the bins.', quality: 'Picker mistakes: Associates must visually check fresh and fragile items before packing and follow FEFO.' },
   'OTR Mistake': 'OTR mistakes: Investigate CCTV-verified cases through DA handover records and delivery evidence to identify the point of loss.',
+  'Customer Abuse': 'Customer abuse: Share the CX IDs with the concession team for abuse review.',
+  'Missing Parts / Accessories': 'Missing parts: Raise with the vendor / catalog team for pack completeness.',
   'Virtual Scan': 'Virtual scanning: Escalate to the 3P vendor; enforce physical scan at pick and audit virtual-scan events.',
   'Blind Spot': 'Blind spots: Raise CCTV coverage for the blind-spot areas and move packing to covered stations.',
   'VOC / Concession Reason Mismatch': 'VOC mismatch: Share the cases with the concession team to correct the reason bucket.',
@@ -495,7 +504,9 @@ class Component extends DCLogic {
           // AED value = column N of the concession file; a minus sign is ignored (value taken as positive)
           const aedIdx = hdr.length > 13 ? 13 : -1;
           next.concAed = aedIdx >= 0;
-          next.conc = body.map((r, ri) => ({ row: ri, aed: aedIdx >= 0 ? Math.abs(+String(r[aedIdx] == null ? '' : r[aedIdx]).replace(/[^0-9.\-]/g, '') || 0) : null, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
+          const custCol = hdr.find(h => /^(customer_?id|cust_?id|cid|customer|customer_?number|cx_?id)$/i.test(h)) || hdr.find(h => /customer.*id|cust.*id/i.test(h)) || '';
+          const abuseCol = hdr.find(h => /abuse/i.test(h)) || '';
+          next.conc = body.map((r, ri) => ({ row: ri, cust: custCol ? String(g(r, custCol)).trim() : '', abuse: abuseCol ? /^(y|yes|true|1|abuse|flag)/i.test(String(g(r, abuseCol)).trim()) : false, aed: aedIdx >= 0 ? Math.abs(+String(r[aedIdx] == null ? '' : r[aedIdx]).replace(/[^0-9.\-]/g, '') || 0) : null, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
         } else if (c('bucket') >= 0) {
           const hasUSD = (aoa[0] || []).findIndex(x => String(x).trim() === 'USD');
           const tsCol = hdr.find(h => /^(transship|trans_?ship|transshipment|transfer|ts)[_\s]*(id|ref|reference|no|number)$/i.test(h)) || hdr.find(h => /trans.*(_id|\bid\b|ref)|transfer.*id|shipment_?id|reference_?id/i.test(h)) || '';
@@ -541,11 +552,13 @@ class Component extends DCLogic {
       // exact conc_reason_new match (e.g. only "Item Missing"); keyword fallback only if the file uses other labels
       const pOk = r => !pf || (pf === 'Non-perishable') === isNP(r.perish);
       const want = METRICS[metric].label.toLowerCase();
+      if (M.egg) rows = scoped.filter(r => isEgg(r));
+      else {
       rows = scoped.filter(r => r.reason.toLowerCase() === want && pOk(r));
-      if (!rows.length) rows = scoped.filter(r => r.reason.toLowerCase().includes(M.match) && pOk(r));
+      if (!rows.length) rows = scoped.filter(r => r.reason.toLowerCase().includes(M.match) && pOk(r)); }
       const map = new Map();
       // one line per concession row, same as the raw file (repeated rows are not summed together)
-      rows.forEach(r => { const k = r.order + '|' + r.asin + '|' + r.row; const o = map.get(k) || { key: k, id: r.order, asin: r.asin, item: r.item, perish: r.perish, gl: r.gl, usd: 0, units: 0, pickers: new Set(), creason: r.creason }; o.usd += r.usd; o.units += r.units; if (r.picker && r.picker !== '-1') o.pickers.add(r.picker); map.set(k, o); });
+      rows.forEach(r => { const k = r.order + '|' + r.asin + '|' + r.row; const o = map.get(k) || { key: k, id: r.order, asin: r.asin, item: r.item, perish: r.perish, gl: r.gl, usd: 0, units: 0, pickers: new Set(), creason: r.creason, cust: r.cust || '', abuse: !!r.abuse, reason: r.reason }; o.usd += r.usd; o.units += r.units; if (r.picker && r.picker !== '-1') o.pickers.add(r.picker); map.set(k, o); });
       items = [...map.values()];
     } else {
       const wt = this.state.whlType || 'All losses';
@@ -623,33 +636,84 @@ class Component extends DCLogic {
     const gmsTxt = gms > 0 ? `, equal to ${pct2(total / gms)} of GMS (${usd(gms)})` : '';
     L.push(M.title, '', 'SUMMARY');
     if (M.kind === 'conc') {
-      // Format: impact line, concentration, primary root causes, ASIN-level findings grouped by reason
-      const units = sc.rows.reduce((a, r) => a + (r.units || 0), 0), orders = new Set(sc.rows.map(r => r.order).filter(Boolean)).size;
-      const word = m === 'missing' ? 'Missing' : m === 'wrong' ? 'Wrong Item' : 'Quality';
-      const P = v => Math.round(topV ? v / topV * 100 : 0) + '%';
-      const GROUPS = [
-        ['OTR Mistake', v => `OTR: ~${amt(v.v)} (~${P(v.v)} of analyzed Top ${top.length} value) verified via CCTV as correctly picked and packed at UTR, shared with OTR team with CCTV link for further investigation.`, 'Escalated to OTR (UTR Verified Picked & Packed via CCTV)'],
-        ['Virtual Scan', v => `Virtual Scanning / Process Bypassing: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where items were scanned virtually without physical pick.`, 'Virtual Scanning Cases (Escalated to 3P Vendor)'],
-        ['Picker Mistake', v => m === 'missing' ? `Pick/Pack Omission (UTR Operator Error): ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where items were physically picked but left out during packing.` : `Picker Mistake (UTR Operator Error): ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where ${m === 'wrong' ? 'the wrong item was picked and not caught at packing' : 'items were packed without a quality check'}.`, m === 'missing' ? 'UTR Packing Omission (Physical Loss at Packing Station)' : 'UTR Picker Mistake'],
-        ['Blind Spot', v => `Blind Spot: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where the pick / pack area is not covered by CCTV, so the case could not be verified.`, 'Blind Spot Cases (Not Verifiable on CCTV)'],
-        ['VOC / Concession Reason Mismatch', v => `VOC / Concession Reason Mismatch: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value) where the customer VOC does not match the concession reason bucket.`, 'VOC and Concession Reason Not Matching'],
-      ];
-      const known = GROUPS.map(g => g[0]);
-      Object.keys(byReason).filter(r => !known.includes(r) && r !== PENDING).forEach(r => GROUPS.push([r, v => `${r}: ${amt(v.v)} (${P(v.v)} of analyzed Top ${top.length} value).`, r]));
-      const used = GROUPS.filter(g => byReason[g[0]] && g[0] !== PENDING).sort((x, y) => sumOf(byReason[y[0]]) - sumOf(byReason[x[0]]));
-      const nm = it => { const t = String(it.item || '').split('|')[0].trim(); return t ? (t.length > 100 ? t.slice(0, 100).trim() : t) : '[Not Specified]'; };
+      // Bridge templates (Dec 2026): Quality, Missing, Wrong, Egg
+      const A = v => Math.round(v) + ' ' + CUR, AP = v => CUR + ' ' + Math.round(v), V2 = v => n2(v) + ' ' + CUR;
+      const P = (v, t) => Math.round(t ? v / t * 100 : 0) + '%';
+      const nm = it => { const t = String(it.item || '').split('|')[0].trim(); return t ? (t.length > 90 ? t.slice(0, 90).trim() : t) : '[Not Specified]'; };
+      const tg = it => this.tagOf(it), rca = it => { const t = tg(it); return t.sub || (t.reason !== PENDING ? t.reason : 'RCA pending'); };
+      const abused = it => it.abuse || tg(it).reason === 'Customer Abuse' || /abuse/i.test(String(it.creason || ''));
+      const parts = it => tg(it).reason === 'Missing Parts / Accessories' || /part|accessor/i.test(String(it.creason || ''));
+      const nonCtl = it => abused(it) || (m === 'missing' && parts(it));
+      const all = sc.items, ctl = all.filter(it => !nonCtl(it));
+      const U = arr => arr.reduce((a, x) => a + (x.units || 0), 0), S = arr => arr.reduce((a, x) => a + x.usd, 0);
+      const O = arr => new Set(arr.map(x => x.id).filter(Boolean)).size;
+      const pk = it => [...(it.pickers || [])].join(', ') || 'NA';
+      const tot = S(all);
+      const byAsin = arr => { const mp = new Map(); arr.forEach(it => { const o = mp.get(it.asin) || { asin: it.asin, item: it.item, usd: 0, units: 0, oids: new Set(), its: [] }; o.usd += it.usd; o.units += it.units || 0; if (it.id) o.oids.add(it.id); o.its.push(it); mp.set(it.asin, o); }); return [...mp.values()]; };
+      const asinRca = o => { const r = [...new Set(o.its.map(rca))].filter(x => x !== 'RCA pending'); return r.length ? r.join('; ') : 'RCA pending'; };
+      const asinLine = (o, i) => `${i + 1}. ${o.asin} | ${nm(o)} | ${V2(o.usd)} | ${[...o.oids].join(', ')} - ${asinRca(o)}`;
+      const abuseBlock = () => {
+        const ab = all.filter(abused); const Lx = [];
+        Lx.push(`Customer Abuse: ${AP(S(ab))}/${U(ab)} units`);
+        if (ab.length) {
+          const cm = new Map(); ab.forEach(it => { const k = it.cust || 'CX ID not in file'; const o = cm.get(k) || { usd: 0, units: 0, oids: new Set() }; o.usd += it.usd; o.units += it.units || 0; if (it.id) o.oids.add(it.id); cm.set(k, o); });
+          const cs = [...cm.entries()].sort((x, y) => y[1].usd - x[1].usd);
+          Lx.push('', `CX Abuse Flagged (${AP(S(ab))} / ${U(ab)} units | ${cs.length} CX IDs)`);
+          cs.forEach(([k, o]) => Lx.push(`${k} - ${AP(o.usd)} / ${o.units} units/ ${o.oids.size} orders (${P(o.usd, tot)} of total)`));
+        }
+        return Lx;
+      };
       L.length = 0;
-      L.push(`Total ${word} Concessions Impact: ${amt(total)} | ${units} Units | ${orders} Orders`, '');
-      L.push(`Top ${top.length} ASINs Concentration: Account for ${Math.round(total ? topV / total * 100 : 0)}% of the total concession value.`, '');
-      L.push('Primary Root Causes:', '');
-      used.forEach(g => { L.push(g[1]({ v: sumOf(byReason[g[0]]) }), ''); });
-      if (!used.length) L.push('No reasons tagged yet for the top cases.', '');
-      L.push(`ASIN-Level Findings (Top ${top.length} Breakdown)`);
-      used.forEach((g, i) => {
-        L.push(`*${String.fromCharCode(65 + i)}. ${g[2]}`);
-        byReason[g[0]].slice().sort((x, y) => y.it.usd - x.it.usd).forEach(t => L.push(`${t.it.asin} - ${nm(t.it)} - ${n2(t.it.usd)}`));
-        L.push('');
-      });
+      if (m === 'quality') {
+        const grp = f => ctl.filter(f), np = grp(it => isNP(it.perish) && !isProduce(it)), pr = grp(isProduce), pe = grp(it => !isNP(it.perish) && !isProduce(it));
+        const gro = np.filter(isGrocery), oth = np.filter(it => !isGrocery(it));
+        const seg = arr => `${AP(S(arr))} / ${U(arr)} units (${P(S(arr), tot)} contribution)`;
+        L.push('Concessions Quality Bridge', '', `Grand Total: ${AP(tot)} | ${U(all)} units`, '', 'Ops controllable:');
+        L.push(`Non-Perishables: ${seg(np)}`, `Grocery: ${seg(gro)}, Others: ${seg(oth)}`, '', `Perishables: ${seg(pe)}`, `Produce: ${seg(pr)}`, '');
+        [['Non-Perishables', np], ['Perishables', pe], ['Produce', pr]].forEach(([t, arr]) => {
+          const t5 = arr.slice().sort((x, y) => y.usd - x.usd).slice(0, 5);
+          L.push(`${t} Deep Dive (Top ${t5.length} cases | ${U(t5)} units | ${AP(S(t5))})`);
+          t5.forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} - ${rca(it)}`)); if (!t5.length) L.push('No cases'); L.push('');
+        });
+        L.push('Ops non-controllable:', ...abuseBlock());
+      } else if (m === 'missing') {
+        const tp = top.filter(it => !nonCtl(it)), tpV = S(tp);
+        const G = [
+          ['OTR Mistake', v => `LM DD needed: ${A(v.v)} (${P(v.v, tpV)} of analyzed Top ${tp.length} high cost ASINs) verified via CCTV as correctly picked and packed, shared with OTR team with CCTV link for further investigation`, 'Escalated to LM (UTR Verified Picked & Packed via CCTV)'],
+          ['Virtual Scan', v => `Virtual Scanning / Process Bypassing: ${A(v.v)} (${v.n} case${v.n === 1 ? '' : 's'}) where items were scanned virtually without physical pick.`, 'Virtual Scanning Cases (Escalated to 3P Vendor)'],
+          ['Picker Mistake', v => `Pick/Pack Omission (UTR associate Error): ${A(v.v)} where items were physically picked but left out during packing.`, 'UTR Packing Omission (Physical Loss at Packing Station)'],
+          ['Blind Spot', v => `Blind Spot: ${A(v.v)} (${v.n} case${v.n === 1 ? '' : 's'}) where the pick / pack area is not covered by CCTV.`, 'Blind Spot Cases (Not Verifiable on CCTV)'],
+          ['VOC / Concession Reason Mismatch', v => `VOC / Concession Reason Mismatch: ${A(v.v)} (${v.n} case${v.n === 1 ? '' : 's'}) where the customer VOC does not match the concession reason bucket.`, 'VOC and Concession Reason Not Matching'],
+        ];
+        const br = {}; tp.forEach(it => { const r = tg(it).reason; (br[r] = br[r] || []).push(it); });
+        Object.keys(br).filter(r => r !== PENDING && !G.some(g => g[0] === r)).forEach(r => G.push([r, v => `${r}: ${A(v.v)} (${v.n} case${v.n === 1 ? '' : 's'}).`, r]));
+        const used = G.filter(g => br[g[0]]);
+        L.push(`Total Missing Concessions Impact: ${A(tot)} | ${U(all)} Units | ${O(all)} Orders`, '', `*Top ${tp.length} missing units by value to be investigated*`, '', `Top ${tp.length} missing units - ${A(tpV)} | ${O(tp)} Orders`, '', 'Root causes:', '');
+        used.forEach(g => L.push(g[1]({ v: S(br[g[0]]), n: br[g[0]].length }), ''));
+        if (!used.length) L.push('No reasons tagged yet for the top cases.', '');
+        L.push(`ASIN-Level Findings (Top ${tp.length} Breakdown)`, '');
+        used.forEach((g, i) => { L.push(`${String.fromCharCode(65 + i)}. ${g[2]}`); br[g[0]].slice().sort((x, y) => y.usd - x.usd).forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} | Picked by ${pk(it)} - ${rca(it)}`)); L.push(''); });
+        const mp = all.filter(it => parts(it) && !abused(it));
+        L.push('Ops non-controllable:', '', `Missing parts or accessories: ${AP(S(mp))}/${U(mp)} units`);
+        mp.sort((x, y) => y.usd - x.usd).forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} | ${it.id}`));
+        L.push('', ...abuseBlock());
+      } else if (m === 'wrong') {
+        const ag = byAsin(ctl);
+        L.push(`Total Wrong item Concessions Impact: ${A(tot)} | ${U(all)} Units | ${O(all)} Orders`, '', 'TOP 10 ASINs (concession value - Ops controllable)');
+        ag.slice().sort((x, y) => y.usd - x.usd).slice(0, 10).forEach((o, i) => L.push(asinLine(o, i)));
+        L.push('', 'TOP 10 ASINs (concession quantity - Ops controllable)');
+        ag.slice().sort((x, y) => y.units - x.units || y.usd - x.usd).slice(0, 10).forEach((o, i) => L.push(asinLine(o, i)));
+        L.push('', 'Ops non-controllable:', '', ...abuseBlock());
+      } else {
+        const by = k => all.filter(it => String(it.reason || '').toLowerCase().includes(k));
+        const q = by('quality'), mi = by('missing'), w = by('wrong');
+        const seg = arr => `${AP(S(arr))} / ${arr.length} cases (${P(S(arr), tot)})`;
+        L.push(`Total Egg Concessions Impact: ${A(tot)} | ${U(all)} Units | ${O(all)} Orders`, '', `Concession Quality: ${seg(q)}`, `Item Missing: ${seg(mi)}`, `Wrong Item: ${seg(w)}`, '');
+        [['Concessions Quality', q], ['Missing Item', mi], ['Wrong item', w]].forEach(([t, arr]) => {
+          L.push(`${t}: *DD into top 5 cases (by value)*`);
+          const t5 = byAsin(arr).sort((x, y) => y.usd - x.usd).slice(0, 5); t5.forEach((o, i) => L.push(asinLine(o, i))); if (!t5.length) L.push('No cases'); L.push('');
+        });
+      }
       while (L.length && L[L.length - 1] === '') L.pop();
       return L.join('\n');
     } else if (M.kind === 'whd') {
