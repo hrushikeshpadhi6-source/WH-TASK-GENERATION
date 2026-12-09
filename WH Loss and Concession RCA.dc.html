@@ -349,7 +349,8 @@ const OTHER = ['Duplicate Order', 'Not Identified', PENDING, 'Blind Spot', 'VOC 
 const DEFAULT_SUBS = 'Left on packing table\nNew associate forgot to pack\nShort pick (qty)\nPlaced in another order bag\nSimilar item from wrong bin\nDamaged unit packed\nShort expiry picked';
 
 const n2 = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-let CUR = 'USD';           // value currency shown everywhere (USD or AED)
+let CUR = 'USD';
+const AED_RATE = 3.6725;   // AED is pegged to USD: AED = USD x 3.6725 (no AED column needed)           // value currency shown everywhere (USD or AED)
 const usd = v => CUR + ' ' + n2(v);
 const amt = v => Math.round(v) + ' ' + CUR;   // report style: 1,278 AED
 // AED value column in the upload (e.g. aed_val, value_aed, amount_aed); none = AED not available
@@ -361,6 +362,19 @@ const cap = s => { s = String(s || '').trim(); return s ? s[0].toUpperCase() + s
 const sent = s => { s = cap(s); return s && !/[.!?]$/.test(s) ? s + '.' : s; };
 const FOOD_GL = /grocery|prepared|perishable|produce|fresh|food|beverage/i;
 const isNP = p => /non/i.test(String(p || ''));
+const vkey = (o, a) => String(o || '').trim().toUpperCase() + '|' + String(a || '').trim().toUpperCase();
+// VOC bucket from Issue Category, else from the customer comment
+const vocBucket = v => { const i = String(v.issue || '').toLowerCase(), c = String(v.comment || '').toLowerCase();
+  if (/missing|quantity|not received/.test(i)) return 'missing'; if (/wrong/.test(i)) return 'wrong';
+  if (/quality|spoil|hygiene|expir|leak|unseal|damag|broken|rotten/.test(i)) return 'quality';
+  if (/wrong|instead|different|not the right|another brand/.test(c)) return 'wrong';
+  if (/missing|not received|didn'?t receive|did not receive|only (one|1)|not in the bag/.test(c)) return 'missing';
+  if (/spoil|rotten|expir|leak|broken|damag|smell|bad|mold|mould|quality|not fresh|crack/.test(c)) return 'quality';
+  return ''; };
+const concBucket = r => { const t = String(r.reason || '').toLowerCase(); return /missing/.test(t) ? 'missing' : /wrong/.test(t) ? 'wrong' : /quality/.test(t) ? 'quality' : ''; };
+const PARTS_RE = /\b(parts?|accessor(y|ies)|charger|cable|adapter|remote|lid|cap|cover|component|manual|strap|nozzle|pump|attachment|spare|battery not)\b/i;
+const vocParts = r => !!(r.voc && concBucket(r) === 'missing' && PARTS_RE.test(String(r.voc.comment || '') + ' ' + String(r.voc.issue || '')));
+const vocMis = r => { if (!r.voc) return false; const vb = vocBucket(r.voc), cb = concBucket(r); return !!(vb && cb && vb !== cb); };
 const isEgg = r => /\beggs?\b/i.test(String(r.item || '')) || /\beggs?\b/i.test(String(r.gl || ''));
 const isProduce = r => /produce|fruit|vegetable|veg\b/i.test(String(r.gl || ''));
 const isGrocery = r => /grocery|pantry|food|beverage/i.test(String(r.gl || ''));
@@ -495,15 +509,24 @@ class Component extends DCLogic {
           break;
         }
         const hdr = (aoa[0] || []).map(x => String(x).trim().toLowerCase());
+        // VOC sheet (Date, Site, Area, Customer Comment, Issue Category, Week, ASIN, Product Name, Order ID)
+        { let hi = -1, vh = null;
+          for (let i = 0; i < Math.min(aoa.length, 10); i++) { const h = (aoa[i] || []).map(x => String(x).trim().toLowerCase());
+            if (h.some(x => /comment|voc/.test(x)) && h.some(x => /order/.test(x)) && h.some(x => /asin/.test(x)) && !h.includes('conc_reason_new')) { hi = i; vh = h; break; } }
+          if (vh) {
+            const ci = vh.findIndex(x => /customer comment/.test(x)) >= 0 ? vh.findIndex(x => /customer comment/.test(x)) : vh.findIndex(x => /comment|voc/.test(x));
+            const ii = vh.findIndex(x => /issue|category|reason/.test(x)), oi = vh.findIndex(x => /order/.test(x)), ai = vh.findIndex(x => /asin/.test(x));
+            const list = (next.voc || this.state.voc || []).slice(), seen = new Set(list.map(v => vkey(v.order, v.asin)));
+            aoa.slice(hi + 1).forEach(r => { const o = r[oi], a = r[ai]; if (!o || !a) return; const k = vkey(o, a); if (seen.has(k)) return; seen.add(k);
+              list.push({ order: String(o).trim(), asin: String(a).trim(), comment: String(r[ci] == null ? '' : r[ci]).trim(), issue: ii >= 0 ? String(r[ii] == null ? '' : r[ii]).trim() : '' }); });
+            next.voc = list; continue; } }
         if (!hdr.includes('asin')) continue;
         const c = n => hdr.indexOf(n);
         const g = (r, n) => { const k = c(n); return k >= 0 ? r[k] : ''; };
         const body = aoa.slice(1).filter(r => r.some(v => v !== ''));
         const aedCol = aedColOf(hdr);
         if (c('conc_reason_new') >= 0) {
-          // AED value = column N of the concession file; a minus sign is ignored (value taken as positive)
-          const aedIdx = hdr.length > 13 ? 13 : -1;
-          next.concAed = aedIdx >= 0;
+          const aedIdx = -1; next.concAed = true;   // AED now = USD x 3.6725
           const custCol = hdr.find(h => /^(customer_?id|cust_?id|cid|customer|customer_?number|cx_?id)$/i.test(h)) || hdr.find(h => /customer.*id|cust.*id/i.test(h)) || '';
           const abuseCol = hdr.find(h => /abuse/i.test(h)) || '';
           next.conc = body.map((r, ri) => ({ row: ri, cust: custCol ? String(g(r, custCol)).trim() : '', abuse: abuseCol ? /^(y|yes|true|1|abuse|flag)/i.test(String(g(r, abuseCol)).trim()) : false, aed: aedIdx >= 0 ? Math.abs(+String(r[aedIdx] == null ? '' : r[aedIdx]).replace(/[^0-9.\-]/g, '') || 0) : null, reason: String(g(r, 'conc_reason_new')).trim(), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'ship_week'), order: String(g(r, 'conceded_order_id')).trim(), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), usd: +g(r, 'usd_val') || 0, units: +g(r, 'total_units_conceded') || 1, perish: g(r, 'perishable_flag'), picker: String(g(r, 'picker_id') || ''), creason: g(r, 'concession_reason'), gl: g(r, 'wbr_gl_description') }));
@@ -543,9 +566,9 @@ class Component extends DCLogic {
     if (pf) M = { ...M, label: M.label + ' (' + pf + ')', title: M.title + ' (' + pf + ')', noun: pf.toLowerCase() + ' quality' };
     const inS = r => (store === 'All stores' || r.store === store) && (week === 'All weeks' || String(r.week) === String(week));
     const src0 = M.kind === 'conc' ? this.state.conc : this.state[M.kind];
-    const aedOk = M.kind === 'conc' ? this.state.concAed : this.state.lossAed;
-    CUR = this.state.cur === 'AED' && aedOk ? 'AED' : 'USD';
-    const src = CUR === 'AED' ? src0.map(r => ({ ...r, usd: r.aed || 0 })) : src0;
+    CUR = this.state.cur === 'AED' ? 'AED' : 'USD';
+    const vix = this.vocIndex();
+    const src = src0.map(r => { const o = CUR === 'AED' ? { ...r, usd: (r.usd || 0) * AED_RATE } : { ...r }; if (M.kind === 'conc') o.voc = vix.get(vkey(r.order, r.asin)) || null; return o; });
     const scoped = src.filter(inS);
     let rows = scoped, items = [];
     if (M.kind === 'conc') {
@@ -558,7 +581,7 @@ class Component extends DCLogic {
       if (!rows.length) rows = scoped.filter(r => r.reason.toLowerCase().includes(M.match) && pOk(r)); }
       const map = new Map();
       // one line per concession row, same as the raw file (repeated rows are not summed together)
-      rows.forEach(r => { const k = r.order + '|' + r.asin + '|' + r.row; const o = map.get(k) || { key: k, id: r.order, asin: r.asin, item: r.item, perish: r.perish, gl: r.gl, usd: 0, units: 0, pickers: new Set(), creason: r.creason, cust: r.cust || '', abuse: !!r.abuse, reason: r.reason }; o.usd += r.usd; o.units += r.units; if (r.picker && r.picker !== '-1') o.pickers.add(r.picker); map.set(k, o); });
+      rows.forEach(r => { const k = r.order + '|' + r.asin + '|' + r.row; const o = map.get(k) || { key: k, id: r.order, asin: r.asin, item: r.item, perish: r.perish, gl: r.gl, usd: 0, units: 0, pickers: new Set(), creason: r.creason, cust: r.cust || '', abuse: !!r.abuse, reason: r.reason, voc: r.voc || null }; o.usd += r.usd; o.units += r.units; if (r.picker && r.picker !== '-1') o.pickers.add(r.picker); map.set(k, o); });
       items = [...map.values()];
     } else {
       const wt = this.state.whlType || 'All losses';
@@ -583,12 +606,15 @@ class Component extends DCLogic {
     items.sort((a, b) => b.usd - a.usd);
     const total = items.reduce((s, x) => s + x.usd, 0);
     let gms = store === 'All stores' ? Object.values(this.state.gms).reduce((a, b) => a + b, 0) : (this.state.gms[store] || 0);
-    if (CUR === 'AED' && gms) { const u = src0.filter(inS).reduce((a, r) => a + (r.usd || 0), 0), a = src0.filter(inS).reduce((x, r) => x + (r.aed || 0), 0); gms = u ? gms * a / u : 0; }
+    if (CUR === 'AED') gms = gms * AED_RATE;
     return { M, scoped, rows, items, total, gms, weeks: new Set(rows.map(r => r.week)) };
   }
 
   // Top list with user-removed cases skipped, so the next case moves up
-  topOf(sc) { const ex = this.state.removed || {}, m = this.state.metric; return sc.items.filter(it => !ex[m + '|' + it.key]).slice(0, this.state.topN); }
+  vocIndex() { const v = this.state.voc || []; if (this._vk === v) return this._vm; const mp = new Map(); v.forEach(x => mp.set(vkey(x.order, x.asin), x)); this._vk = v; this._vm = mp; return mp; }
+  // Top list with user-removed cases skipped; missing parts and VOC mismatch are reported from the total, not the top list
+  topOf(sc) { const ex = this.state.removed || {}, m = this.state.metric, conc = sc.M.kind === 'conc';
+    return sc.items.filter(it => !ex[m + '|' + it.key] && !(conc && (vocParts(it) || vocMis(it)))).slice(0, this.state.topN); }
   // Transship contribution by source site: TS ID "AUH7_QDG5_<uuid>" → source AUH7, lane AUH7 → QDG5
   lanes(sc) {
     const map = new Map();
@@ -642,8 +668,20 @@ class Component extends DCLogic {
       const nm = it => { const t = String(it.item || '').split('|')[0].trim(); return t ? (t.length > 90 ? t.slice(0, 90).trim() : t) : '[Not Specified]'; };
       const tg = it => this.tagOf(it), rca = it => { const t = tg(it); return t.sub || (t.reason !== PENDING ? t.reason : 'RCA pending'); };
       const abused = it => it.abuse || tg(it).reason === 'Customer Abuse' || /abuse/i.test(String(it.creason || ''));
-      const parts = it => tg(it).reason === 'Missing Parts / Accessories' || /part|accessor/i.test(String(it.creason || ''));
-      const nonCtl = it => abused(it) || (m === 'missing' && parts(it));
+      const parts = it => tg(it).reason === 'Missing Parts / Accessories' || /part|accessor/i.test(String(it.creason || '')) || vocParts(it);
+      const mis = it => !parts(it) && (vocMis(it) || tg(it).reason === 'VOC / Concession Reason Mismatch');
+      const nonCtl = it => abused(it) || (m === 'missing' && parts(it)) || mis(it);
+      const BK = { missing: 'Item Missing', wrong: 'Wrong Item', quality: 'Quality' };
+      const short = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 80 ? t.slice(0, 80).trim() + '...' : t; };
+      const misBlock = () => {
+        const mm = all.filter(mis), Lx = [];
+        if (!(this.state.voc || []).length && !mm.length) return ['VOC / Concession reason mismatch: upload the VOC file to check'];
+        Lx.push(`VOC / Concession reason mismatch: ${AP(S(mm))} / ${mm.length} case${mm.length === 1 ? '' : 's'} / ${U(mm)} units (${P(S(mm), tot)} of total)`);
+        const gb = {}; mm.forEach(it => { const b = it.voc ? (BK[vocBucket(it.voc)] || 'Other') : 'Tagged'; (gb[b] = gb[b] || []).push(it); });
+        Object.keys(gb).sort((x, y) => S(gb[y]) - S(gb[x])).forEach(b => Lx.push(`VOC says ${b}: ${gb[b].length} case${gb[b].length === 1 ? '' : 's'}, ${AP(S(gb[b]))}`));
+        mm.slice().sort((x, y) => y.usd - x.usd).forEach(it => Lx.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} | ${it.id}${it.voc ? ' - VOC: ' + short(it.voc.comment || it.voc.issue) : ''}`));
+        return Lx;
+      };
       const all = sc.items, ctl = all.filter(it => !nonCtl(it));
       const U = arr => arr.reduce((a, x) => a + (x.units || 0), 0), S = arr => arr.reduce((a, x) => a + x.usd, 0);
       const O = arr => new Set(arr.map(x => x.id).filter(Boolean)).size;
@@ -675,7 +713,7 @@ class Component extends DCLogic {
           L.push(`${t} Deep Dive (Top ${t5.length} cases | ${U(t5)} units | ${AP(S(t5))})`);
           t5.forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} - ${rca(it)}`)); if (!t5.length) L.push('No cases'); L.push('');
         });
-        L.push('Ops non-controllable:', ...abuseBlock());
+        L.push('Ops non-controllable:', ...misBlock(), '', ...abuseBlock());
       } else if (m === 'missing') {
         const tp = top.filter(it => !nonCtl(it)), tpV = S(tp);
         const G = [
@@ -694,16 +732,16 @@ class Component extends DCLogic {
         L.push(`ASIN-Level Findings (Top ${tp.length} Breakdown)`, '');
         used.forEach((g, i) => { L.push(`${String.fromCharCode(65 + i)}. ${g[2]}`); br[g[0]].slice().sort((x, y) => y.usd - x.usd).forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} | Picked by ${pk(it)} - ${rca(it)}`)); L.push(''); });
         const mp = all.filter(it => parts(it) && !abused(it));
-        L.push('Ops non-controllable:', '', `Missing parts or accessories: ${AP(S(mp))}/${U(mp)} units`);
-        mp.sort((x, y) => y.usd - x.usd).forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} | ${it.id}`));
-        L.push('', ...abuseBlock());
+        L.push('Ops non-controllable:', '', `Missing parts or accessories: ${AP(S(mp))} / ${mp.length} case${mp.length === 1 ? '' : 's'} / ${U(mp)} units (${P(S(mp), tot)} of total)`);
+        mp.sort((x, y) => y.usd - x.usd).forEach(it => L.push(`${it.asin} | ${nm(it)} | ${V2(it.usd)} | ${it.id}${it.voc ? ' - VOC: ' + short(it.voc.comment || it.voc.issue) : ''}`));
+        L.push('', ...misBlock(), '', ...abuseBlock());
       } else if (m === 'wrong') {
         const ag = byAsin(ctl);
         L.push(`Total Wrong item Concessions Impact: ${A(tot)} | ${U(all)} Units | ${O(all)} Orders`, '', 'TOP 10 ASINs (concession value - Ops controllable)');
         ag.slice().sort((x, y) => y.usd - x.usd).slice(0, 10).forEach((o, i) => L.push(asinLine(o, i)));
         L.push('', 'TOP 10 ASINs (concession quantity - Ops controllable)');
         ag.slice().sort((x, y) => y.units - x.units || y.usd - x.usd).slice(0, 10).forEach((o, i) => L.push(asinLine(o, i)));
-        L.push('', 'Ops non-controllable:', '', ...abuseBlock());
+        L.push('', 'Ops non-controllable:', '', ...misBlock(), '', ...abuseBlock());
       } else {
         const by = k => all.filter(it => String(it.reason || '').toLowerCase().includes(k));
         const q = by('quality'), mi = by('missing'), w = by('wrong');
@@ -799,7 +837,7 @@ class Component extends DCLogic {
       whlTabs: ['All losses', 'Missing', 'Found', 'Transship In'].map(p => ({ label: p, ...tab(p === (st.whlType || 'All losses')), onClick: () => this.setState({ whlType: p, report: null, pasteMsg: '' }) })),
       perishTabs: ['All', 'Perishable', 'Non-perishable'].map(p => ({ label: p, ...tab(p === st.perish), onClick: () => this.setState({ perish: p, report: null }) })),
       curTabs: ['USD', 'AED'].map(c => ({ label: c, ...tab(c === (st.cur || 'USD')), onClick: () => this.setState({ cur: c, report: null }) })),
-      curNote: (st.cur === 'AED' && CUR !== 'AED') ? 'No AED value column in this file, showing USD' : '',
+      curNote: (st.voc && st.voc.length ? 'VOC loaded: ' + st.voc.length + ' rows' : '') + (CUR === 'AED' ? (st.voc && st.voc.length ? ' · ' : '') + 'AED = USD x 3.6725' : ''),
       curLabel: CUR, topByLabel: 'Top by ' + CUR + ' value',
       topTabs: [5, 10, 15, 20].map(n => ({ label: 'Top ' + n, ...tab(n === st.topN), onClick: () => this.setState({ topN: n, report: null }) })),
       store: st.store, storeOptions: stores.length ? [...stores, 'All stores'] : [''], onStore: e => this.setState({ store: e.target.value, report: null }),
