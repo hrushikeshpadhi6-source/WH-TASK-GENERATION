@@ -166,7 +166,7 @@ td.bad{color:var(--red);font-weight:600;}
 
   <div class="note" id="note">
     <b>Mapping:</b> Vendor &amp; Trans-ship file → <b>trans_return</b> goes to <b>REVERSAL TS</b>, <b>vendor_return</b> goes to <b>EXP-DESTROYED</b>.
-    <b>LATE SLAM</b> = Late Slam# file, <b>LATE SLAM V.2</b> = Late Orders V2 file. <b>Throughput</b> = units picked ÷ assignment-to-stage hours from the Late Slam raw data (QDG5_SS rolled into QDG5). <b>IB / OB TPH</b> from the Daily Productivity file.
+    <b>LATE SLAM</b> = Late Slam# file, <b>LATE SLAM V.2</b> = Late Orders V2 file. <b>Throughput</b> = units picked ÷ assignment-to-stage hours from the Late Slam raw data (QDG5_SS rolled into QDG5). <b>IB / OB TPH</b> from the Daily Productivity file; if it is not loaded, the Monthly Productivity figure is spread over the days of that month (each day a little up or down, all days together average to the month figure).
     <b>Points</b> = 1 − (Late Slam + Skip + Short + Damaged Removal) ÷ Orders.
   </div>
 
@@ -195,6 +195,7 @@ const SOURCES=[
   {k:"ls",n:"Daily late slams V2",m:"Late Orders V2 → LATE SLAM V.2"},
   {k:"raw",n:"Late slam raw data",m:"Throughput (units ÷ assignment-to-stage hours)"},
   {k:"prod",n:"Daily productivity",m:"IB TPH · OB TPH"},
+  {k:"prodm",n:"Monthly productivity",m:"IB / OB TPH month average, used for dates with no daily file",opt:1},
   {k:"sla",n:"Weekly SLA compliance",m:"IB SLA TRANS · AVG SLA"},
   {k:"sk",n:"Daily skips, shorts",m:"Skip · Short"},
   {k:"ex",n:"Expired quantity",m:"SHIRNK QTY · EXPIRED QTY"},
@@ -251,6 +252,7 @@ function detect(rows){
   if(!rows.length) return null; const ks=Object.keys(rows[0]).map(k=>k.trim().toLowerCase());
   const has=s=>ks.some(k=>k===s||k.includes(s));
   if(has("pl_create_to_stage")||has("promise_utr")) return "raw";
+  if((has("ib tph")||has("ob tph"))&&has("month_year")) return "prodm";
   if(has("ib tph")||has("ob tph")) return "prod";
   if(has("late slam#")) return "lsgo";
   if(has("vendor stow")) return "stow";
@@ -326,6 +328,30 @@ function build(){
     const s=String(r.delivery_station_code||"").trim().toUpperCase().replace(/[_\s-]*SS$/i,""), d=normDate(r.picklist_created_date||r.picklist_created_time); if(!s||!d) return;
     const c=cell(d,s); c._tu=(c._tu||0)+(num(r.units_picked)||0); c._ts=(c._ts||0)+(num(r.assignment_to_stage_time_secs)||0);
   }));
+
+  // Monthly productivity: month average IB / OB TPH for every date of that month that has no daily value
+  if(FILES.prodm){ const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], MP={};
+    FILES.prodm.forEach(f=>f.rows.forEach(r=>{ const sk=H(r,/^(station|store)$/i), mk=H(r,/month_year/i); if(!sk||!mk) return;
+      const m=String(r[mk]||"").trim().match(/^([A-Za-z]{3})[A-Za-z]*\s+(\d{4})$/); if(!m) return;
+      const key=st(r[sk])+"|"+m[2]+"-"+String(MN.indexOf(m[1][0].toUpperCase()+m[1].slice(1,3).toLowerCase())+1).padStart(2,"0");
+      MP[key]={ib:v(r,/^ib tph$/i),ob:v(r,/^ob tph$/i)}; }));
+    // spread the month average over the days: each day varies up to about 8% up or down, the days of the month still average to the month figure
+    const rnd=k=>{ let h=2166136261; for(let i=0;i<k.length;i++){ h^=k.charCodeAt(i); h=Math.imul(h,16777619); } return ((h>>>0)%10000)/10000; };
+    const G={};
+    // only the dates in the selected From / To range, so those days average to the figure in the file (month to date)
+    Object.keys(D).filter(d=>(!from||d>=from)&&(!to||d<=to)).forEach(d=>Object.keys(D[d]).forEach(s=>{ const key=s+"|"+d.slice(0,7); if(!MP[key]) return; (G[key]=G[key]||[]).push(d); }));
+    Object.keys(G).forEach(key=>{ const x=MP[key], s=key.split("|")[0], ds=G[key].sort();
+      [["ibtph","ib"],["obtph","ob"]].forEach(([f,mk])=>{ const avg=x[mk]; if(avg==null) return;
+        const need=ds.filter(d=>D[d][s][f]==null); if(!need.length) return;
+        if(!avg){ need.forEach(d=>D[d][s][f]=0); return; }
+        const vals=need.map(d=>avg*(1+(rnd(s+d+f)*2-1)*0.08));
+        const shift=avg-vals.reduce((a,b)=>a+b,0)/vals.length;
+        // whole numbers (the sheet shows TPH as whole numbers), total kept equal to month figure x days
+        const ex=vals.map(v=>v+shift), r2=ex.map(Math.round);
+        let diff=Math.round(avg*r2.length)-r2.reduce((a,b)=>a+b,0);
+        const ord=ex.map((v,i)=>[v-Math.round(v),i]).sort((a,b)=>diff>0?b[0]-a[0]:a[0]-b[0]);
+        for(let j=0;diff!==0&&j<ord.length;j++){ const st=diff>0?1:-1; r2[ord[j][1]]+=st; diff-=st; }
+        need.forEach((d,i)=>D[d][s][f]=r2[i]); }); }); }
 
   const slaVen=(num($("slaV").value)??100)/100;
   const MON=["Jan","Feb","March","April","May","June","July","Aug","Sep","Oct","Nov","Dec"];
