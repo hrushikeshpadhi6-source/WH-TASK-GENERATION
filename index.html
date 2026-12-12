@@ -2553,6 +2553,19 @@ window.feedbackAdminClear=async function(){
 @keyframes grtSway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
 @keyframes grtShine{to{background-position:200% center}}
 @keyframes grtTwinkle{0%,100%{opacity:.15}50%{opacity:1}}
+@keyframes grtSnow{0%{transform:translate(0,-14px) rotate(0);opacity:0}10%{opacity:1}100%{transform:translate(var(--dx,12px),270px) rotate(200deg);opacity:.25}}
+@keyframes grtBlink{0%,100%{opacity:1;filter:brightness(1.35)}50%{opacity:.3;filter:brightness(.7)}}
+@keyframes grtRise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(var(--dx,10px),-290px);opacity:0}}
+@keyframes grtSleigh{0%{transform:translate(-160px,6px)}50%{transform:translate(230px,-6px)}100%{transform:translate(620px,6px)}}
+@keyframes grtSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes grtGlow{0%,100%{filter:drop-shadow(0 0 8px rgba(255,214,10,.55))}50%{filter:drop-shadow(0 0 24px rgba(255,214,10,1))}}
+@keyframes grtJolly{0%,100%{transform:rotate(-5deg) scale(1)}50%{transform:rotate(5deg) scale(1.07)}}
+@keyframes grtYear{0%,100%{opacity:.16;transform:translate(-50%,-50%) scale(1)}50%{opacity:.34;transform:translate(-50%,-50%) scale(1.05)}}
+@keyframes grtHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes grtSpin{to{transform:rotate(360deg)}}
+@keyframes grtKite{0%{transform:translate(-60px,20px) rotate(-8deg)}25%{transform:translate(120px,-6px) rotate(6deg)}50%{transform:translate(260px,14px) rotate(-6deg)}75%{transform:translate(380px,-4px) rotate(8deg)}100%{transform:translate(520px,18px) rotate(-8deg)}}
+@keyframes grtPuff{0%{transform:scale(.2);opacity:0}25%{opacity:.85}100%{transform:scale(2.4);opacity:0}}
+@keyframes grtWave{0%,100%{transform:rotate(-4deg) skewY(0)}50%{transform:rotate(4deg) skewY(2deg)}}
 </style>
 <div id="grt-overlay" onclick="if(event.target===this)grtClose()" style="display:none;position:fixed;inset:0;z-index:10060;align-items:center;justify-content:center;padding:20px;background:rgba(6,5,14,0.8);backdrop-filter:blur(6px);">
   <div id="grt-card" style="position:relative;width:100%;max-width:440px;background:rgba(18,17,30,0.99);border:1px solid #2e2c45;border-radius:24px;overflow:hidden;box-shadow:0 32px 96px rgba(0,0,0,0.75);animation:grtPop .45s cubic-bezier(.2,1.4,.4,1);">
@@ -17201,14 +17214,39 @@ var GRT_TEMPLATES={
   diwali:{emoji:'🪔',title:'Happy Diwali!',message:'May the festival of lights bring happiness, health and success to you and your family.\n\n— Team DMS Pro',color:'#eab308'},
   birthday:{emoji:'🎂',title:'Happy Birthday!',message:'Wishing you a wonderful birthday and a great year ahead. Thank you for everything you do for the team.\n\n— Team DMS Pro',color:'#f72585'},
   eid:{emoji:'🌙',title:'Eid Mubarak!',message:'Wishing you and your loved ones peace, joy and blessings this Eid.\n\n— Team DMS Pro',color:'#10B981'},
-  newyear:{emoji:'🎆',title:'Happy New Year!',message:'Thank you for a great year. Wishing you health and success in the year ahead.\n\n— Team DMS Pro',color:'#2563EB'}
+  newyear:{emoji:'🎆',title:'Happy New Year {Y}!',message:'Cheers to a fresh start! Thank you for every order picked, packed and delivered this year.\nWishing you and your family health, happiness and success in {Y}.\n\n— Team DMS Pro',color:'#2563EB'},
+  christmas:{emoji:'🎄',title:'Merry Christmas!',message:'Wishing you and your family a joyful Christmas full of peace, love and laughter.\nThank you for being part of the team.\n\n— Team DMS Pro',color:'#dc2626'},
+  independence:{emoji:'🇮🇳',title:'Happy Independence Day!',message:'Celebrating the spirit of freedom and unity. Proud of every hand that keeps our team moving.\nJai Hind!\n\n— Team DMS Pro',color:'#f97316'},
+  republic:{emoji:'🇮🇳',title:'Happy Republic Day!',message:'Saluting the Constitution and the spirit of our nation. Wishing you and your family pride and joy.\nJai Hind!\n\n— Team DMS Pro',color:'#2563EB'},
+  holi:{emoji:'🎨',title:'Happy Holi!',message:'May your life be filled with the colours of joy, love and happiness. Play safe and enjoy!\n\n— Team DMS Pro',color:'#ec4899'},
+  ganesh:{emoji:'🪷',title:'Happy Ganesh Chaturthi!',message:'May Lord Ganesha remove every obstacle and bless you with wisdom, health and success.\nGanpati Bappa Morya!\n\n— Team DMS Pro',color:'#f59e0b'},
+  onam:{emoji:'🌼',title:'Happy Onam!',message:'Wishing you a prosperous Onam filled with joy, good food and togetherness.\n\n— Team DMS Pro',color:'#eab308'},
+  pongal:{emoji:'🪁',title:'Happy Makar Sankranti & Pongal!',message:'May this harvest festival bring sweetness, prosperity and new heights to your life.\n\n— Team DMS Pro',color:'#0ea5e9'},
+  national:{emoji:'🇦🇪',title:'Happy UAE National Day!',message:'Proud to serve in this great nation. Wishing everyone a joyful Eid Al Etihad.\n\n— Team DMS Pro',color:'#16a34a'}
 };
+// the coming new year: from October on it is next year
+function grtYearNext(){ var d=new Date(); return d.getMonth()>=9 ? d.getFullYear()+1 : d.getFullYear(); }
+// which animation an occasion gets, from its title / emoji
+function grtKind(s){ var t=(s.title||'')+' '+(s.emoji||'');
+  if(/christmas|xmas|🎄|🎅/i.test(t)) return 'christmas';
+  if(/new year|🎆|🎇|🥂/i.test(t)) return 'newyear';
+  if(/diwali|deepavali|🪔/i.test(t)) return 'diwali';
+  if(/eid|ramadan|🌙|🕌/i.test(t)) return 'eid';
+  if(/birthday|🎂|🎈|🥳/i.test(t)) return 'birthday';
+  if(/dussehra|🏹/i.test(t)) return 'dussehra';
+  if(/independence|republic|gandhi|jai hind|🇮🇳/i.test(t)) return 'india';
+  if(/holi\b|🎨/i.test(t)) return 'holi';
+  if(/ganesh|ganpati|ganapati|vinayak/i.test(t)) return 'ganesh';
+  if(/onam|🌼/i.test(t)) return 'onam';
+  if(/pongal|sankranti|lohri|🪁/i.test(t)) return 'pongal';
+  if(/national day|etihad|🇦🇪/i.test(t)) return 'national';
+  return 'default'; }
 function _grtEl(id){ return document.getElementById(id); }
 function grtLoadLocal(){ try{ var s=localStorage.getItem('dms_greeting'); return s?JSON.parse(s):null; }catch(e){ return null; } }
 function grtSaveLocal(s){ try{ localStorage.setItem('dms_greeting',JSON.stringify(s)); }catch(e){} }
-function dmsConfetti(dw){
+function dmsConfetti(dw,cols2){
   var box=_grtEl('dms-confetti'); if(!box) return;
-  var cols=dw?['#ffd60a','#ff9f1c','#e85d04','#fff3b0','#f72585']:['#f97316','#ffd60a','#f72585','#10B981','#2563EB','#7c3aed','#fff'];
+  var cols=cols2?cols2:dw?['#ffd60a','#ff9f1c','#e85d04','#fff3b0','#f72585']:['#f97316','#ffd60a','#f72585','#10B981','#2563EB','#7c3aed','#fff'];
   for(var i=0;i<90;i++){
     var d=document.createElement('div'), sz=6+Math.random()*8;
     d.style.cssText='position:absolute;top:-20px;left:'+(Math.random()*100)+'%;width:'+(dw?sz*0.6:sz)+'px;height:'+(dw?sz*0.6:sz*0.45)+'px;background:'+cols[i%cols.length]+';border-radius:'+(dw?'50%':'2px')+';'+(dw?'box-shadow:0 0 8px '+cols[i%cols.length]+';':'')+'opacity:.95;animation:grtFall '+(2.4+Math.random()*2)+'s '+(Math.random()*0.6)+'s cubic-bezier(.3,.6,.6,1) forwards;';
@@ -17227,8 +17265,10 @@ function grtOpen(s){
   _grtEl('grt-ok').style.background=c;
   var dw=/diwali|deepavali/i.test(s.title||'')||(s.emoji||'').indexOf('🪔')>-1;
   grtDiwali(dw);
+  var kind=dw?'diwali':grtKind(s), conf=null;
+  if(!dw) conf=grtFx(kind,c);
   _grtEl('grt-overlay').style.display='flex';
-  if(s.confetti!==false) dmsConfetti(dw);
+  if(s.confetti!==false) dmsConfetti(dw,conf);
 }
 var _grtFxT=null;
 function grtDiwali(on){
@@ -17273,6 +17313,114 @@ function grtDiwali(on){
   };
   burst(); _grtFxT=setInterval(burst,650);
 }
+// Animated scene for every occasion (Diwali keeps its own above)
+function grtFx(kind,c){
+  var h=_grtEl('grt-head'), fx=_grtEl('grt-fx'), e=_grtEl('grt-emoji'), t=_grtEl('grt-title'), b=_grtEl('grt-ok'), cd=_grtEl('grt-card');
+  var R=Math.random, i, html='';
+  var TH={
+    christmas:{bg:'radial-gradient(ellipse at 50% 125%, #15803d 0%, #0f3d2a 42%, #0b1a2b 88%)', tg:'#fecaca,#ffffff,#fde68a,#fecaca', bt:'#dc2626,#16a34a', btc:'#fff', gl:'rgba(220,38,38,0.35)', em:'grtJolly 2.2s ease-in-out infinite', cf:['#ffffff','#e0f2fe','#dc2626','#16a34a','#fde68a']},
+    newyear:{bg:'radial-gradient(ellipse at 50% -10%, #1e3a8a 0%, #0b1026 58%, #05060f 100%)', tg:'#fde68a,#ffffff,#fbbf24,#fde68a', bt:'#fbbf24,#f59e0b', btc:'#2a1600', gl:'rgba(251,191,36,0.35)', em:'grtGlow 1.8s ease-in-out infinite', cf:['#fbbf24','#fde68a','#e5e7eb','#60a5fa','#f472b6','#ffffff']},
+    eid:{bg:'radial-gradient(ellipse at 50% 115%, #047857 0%, #0f2e2a 50%, #06141a 100%)', tg:'#fde68a,#ffffff,#6ee7b7,#fde68a', bt:'#10b981,#059669', btc:'#fff', gl:'rgba(16,185,129,0.35)', em:'grtGlow 2.4s ease-in-out infinite', cf:['#fde68a','#10b981','#ffffff','#34d399']},
+    birthday:{bg:'linear-gradient(135deg,#7c3aed 0%,#db2777 58%,#f97316 100%)', tg:'#fff1f2,#fde68a,#ffffff,#fff1f2', bt:'#f72585,#7c3aed', btc:'#fff', gl:'rgba(247,37,133,0.35)', em:'grtHop 1.2s ease-in-out infinite', cf:null},
+    dussehra:{bg:'radial-gradient(ellipse at 50% 125%, #ea580c 0%, #7c2d12 45%, #1c0a05 100%)', tg:'#fde68a,#ffffff,#fb923c,#fde68a', bt:'#f97316,#dc2626', btc:'#fff', gl:'rgba(249,115,22,0.35)', em:'grtJolly 2s ease-in-out infinite', cf:['#f97316','#fbbf24','#dc2626','#fde68a']},
+    india:{bg:'linear-gradient(180deg,#9a3412 0%,#1f2937 50%,#14532d 100%)', tg:'#fdba74,#ffffff,#86efac,#fdba74', bt:'#f97316,#16a34a', btc:'#fff', gl:'rgba(249,115,22,0.35)', em:'grtWave 1.6s ease-in-out infinite', cf:['#f97316','#ffffff','#16a34a','#1d4ed8']},
+    holi:{bg:'linear-gradient(135deg,#be185d 0%,#7c3aed 35%,#0ea5e9 65%,#16a34a 100%)', tg:'#fde68a,#ffffff,#fbcfe8,#a5f3fc,#fde68a', bt:'#ec4899,#8b5cf6', btc:'#fff', gl:'rgba(236,72,153,0.35)', em:'grtHop 1.1s ease-in-out infinite', cf:['#ec4899','#facc15','#22c55e','#3b82f6','#a855f7','#f97316']},
+    ganesh:{bg:'radial-gradient(ellipse at 50% 120%, #f59e0b 0%, #9a3412 45%, #2a0e05 100%)', tg:'#fde68a,#ffffff,#fdba74,#fde68a', bt:'#f59e0b,#dc2626', btc:'#fff', gl:'rgba(245,158,11,0.35)', em:'grtGlow 2.2s ease-in-out infinite', cf:['#f59e0b','#dc2626','#fde68a','#f472b6']},
+    onam:{bg:'radial-gradient(ellipse at 50% 120%, #ca8a04 0%, #166534 50%, #0a1f12 100%)', tg:'#fef08a,#ffffff,#fdba74,#fef08a', bt:'#eab308,#16a34a', btc:'#fff', gl:'rgba(234,179,8,0.35)', em:'grtJolly 2.2s ease-in-out infinite', cf:['#eab308','#f97316','#16a34a','#ffffff']},
+    pongal:{bg:'linear-gradient(180deg,#0ea5e9 0%,#38bdf8 45%,#fbbf24 100%)', tg:'#fff7ed,#fde68a,#ffffff,#fff7ed', bt:'#0ea5e9,#f59e0b', btc:'#fff', gl:'rgba(14,165,233,0.35)', em:'grtJolly 2s ease-in-out infinite', cf:['#f59e0b','#0ea5e9','#ef4444','#22c55e']},
+    national:{bg:'linear-gradient(180deg,#0b3d1f 0%,#0a120c 100%)', tg:'#bbf7d0,#ffffff,#fca5a5,#bbf7d0', bt:'#16a34a,#dc2626', btc:'#fff', gl:'rgba(22,163,74,0.35)', em:'grtWave 1.6s ease-in-out infinite', cf:['#16a34a','#ffffff','#111827','#dc2626']},
+    'default':{bg:'radial-gradient(ellipse at 50% 120%, '+c+' 0%, #14122a 78%)', tg:'#ffffff,#fde68a,#ffffff', bt:c+','+c, btc:'#fff', gl:'rgba(255,255,255,0.12)', em:'grtHop 1.6s ease-in-out infinite', cf:null}
+  };
+  var T=TH[kind]||TH['default'];
+  h.style.background=T.bg; h.style.padding='54px 24px 44px';
+  e.style.fontSize='76px'; e.style.animation=T.em;
+  t.style.background='linear-gradient(90deg,'+T.tg+')'; t.style.backgroundSize='200% auto';
+  t.style.webkitBackgroundClip='text'; t.style.backgroundClip='text'; t.style.color='transparent'; t.style.animation='grtShine 3s linear infinite';
+  b.style.background='linear-gradient(135deg,'+T.bt+')'; b.style.color=T.btc; b.style.boxShadow='0 6px 24px '+T.gl;
+  cd.style.border='1px solid '+T.gl; cd.style.boxShadow='0 0 0 1px '+T.gl+', 0 0 60px '+T.gl+', 0 32px 96px rgba(0,0,0,0.75)';
+  var stars=function(n,col){ for(var k=0;k<n;k++) html+='<span style="position:absolute;left:'+(R()*100)+'%;top:'+(R()*70)+'%;width:2px;height:2px;border-radius:50%;background:'+(col||'#fff')+';animation:grtTwinkle '+(1.4+R()*2)+'s '+(R()*2)+'s ease-in-out infinite;"></span>'; };
+  var row=function(list,glow){ html+='<div style="position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:space-between;padding:0 20px;">';
+    list.forEach(function(x,k){ html+='<span style="font-size:22px;'+(glow?'filter:drop-shadow(0 0 8px '+glow+');':'')+'animation:grtMini '+(1+R()*.8)+'s '+(R())+'s ease-in-out infinite;">'+x+'</span>'; }); html+='</div>'; };
+  var burstCols=null;
+  if(kind==='christmas'){
+    for(i=0;i<34;i++) html+='<span style="position:absolute;top:-10px;left:'+(R()*100)+'%;color:#fff;font-size:'+(7+R()*9)+'px;opacity:.9;--dx:'+(R()*40-20)+'px;animation:grtSnow '+(3.5+R()*3.5)+'s '+(-R()*6)+'s linear infinite;">❄</span>';
+    html+='<div style="position:absolute;top:0;left:-6px;right:-6px;height:22px;border-bottom:2px solid rgba(20,83,45,.9);border-radius:0 0 50% 50%/0 0 100% 100%;display:flex;justify-content:space-between;padding:0 10px;">';
+    var lc=['#ef4444','#facc15','#22c55e','#38bdf8','#f472b6'];
+    for(i=0;i<15;i++) html+='<span style="margin-top:'+(10+Math.round(Math.sin(i/14*Math.PI)*8))+'px;width:8px;height:11px;border-radius:50% 50% 45% 45%;background:'+lc[i%5]+';box-shadow:0 0 8px '+lc[i%5]+';animation:grtBlink '+(0.8+(i%3)*0.35)+'s '+((i%4)*0.2)+'s ease-in-out infinite;"></span>';
+    html+='</div>';
+    html+='<div style="position:absolute;top:30px;left:0;font-size:20px;white-space:nowrap;animation:grtSleigh 9s linear infinite;">🦌🦌🛷🎅</div>';
+    row(['⛄','🎁','🔔','🎁','⛄'],'#fde68a');
+  } else if(kind==='newyear'){
+    stars(30);
+    var Y=String(/\d{4}/.test(t.textContent)?t.textContent.match(/\d{4}/)[0]:grtYearNext());
+    html+='<div style="position:absolute;left:50%;top:50%;font-family:Syne,sans-serif;font-weight:800;font-size:96px;letter-spacing:-2px;color:#fbbf24;text-shadow:0 0 30px rgba(251,191,36,.9);animation:grtYear 3s ease-in-out infinite;white-space:nowrap;">'+Y+'</div>';
+    var nyd=new Date(+Y,0,1), left=Math.ceil((nyd-new Date())/86400000);
+    if(left>0&&left<=31) html+='<div style="position:absolute;top:12px;left:12px;padding:4px 10px;border-radius:999px;background:rgba(251,191,36,.18);border:1px solid rgba(251,191,36,.5);color:#fde68a;font-size:11px;font-weight:700;font-family:Syne,sans-serif;">⏳ '+left+' day'+(left===1?'':'s')+' to '+Y+'</div>';
+    row(['🥂','✨','🎉','✨','🥂'],'#fbbf24');
+    burstCols=['#fbbf24','#fde68a','#60a5fa','#f472b6','#ffffff','#a78bfa','#34d399'];
+  } else if(kind==='eid'){
+    stars(34,'#fde68a');
+    html+='<div style="position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-around;">';
+    for(i=0;i<5;i++){ var L=28+(i%2)*22; html+='<span style="display:flex;flex-direction:column;align-items:center;transform-origin:top center;animation:grtSwing '+(2.4+R())+'s '+(R())+'s ease-in-out infinite;"><span style="width:1px;height:'+L+'px;background:rgba(253,230,138,.6);"></span><span style="font-size:22px;filter:drop-shadow(0 0 10px #fbbf24);">🏮</span></span>'; }
+    html+='</div>'; row(['✨','🕌','⭐','🕌','✨'],'#fde68a');
+  } else if(kind==='birthday'){
+    var bc=['🎈','🎈','🎈','🎉'];
+    for(i=0;i<12;i++) html+='<span style="position:absolute;bottom:-40px;left:'+(R()*92)+'%;font-size:'+(20+R()*12)+'px;--dx:'+(R()*40-20)+'px;animation:grtRise '+(5+R()*3)+'s '+(-R()*7)+'s ease-in infinite;">'+bc[i%4]+'</span>';
+    var cc=['#fde68a','#ffffff','#a5f3fc','#fbcfe8','#bbf7d0'];
+    for(i=0;i<26;i++) html+='<span style="position:absolute;top:-10px;left:'+(R()*100)+'%;width:6px;height:3px;background:'+cc[i%5]+';--dx:'+(R()*40-20)+'px;animation:grtSnow '+(2.6+R()*2.4)+'s '+(-R()*5)+'s linear infinite;"></span>';
+    row(['🎁','🥳','🍰','🥳','🎁']);
+  } else if(kind==='dussehra'){
+    for(i=0;i<26;i++){ var ec=['#fb923c','#fbbf24','#f87171'][i%3]; html+='<span style="position:absolute;bottom:-6px;left:'+(R()*100)+'%;width:4px;height:4px;border-radius:50%;background:'+ec+';box-shadow:0 0 8px '+ec+';--dx:'+(R()*30-15)+'px;animation:grtRise '+(2.6+R()*2.4)+'s '+(-R()*5)+'s ease-out infinite;"></span>'; }
+    row(['🔥','🏹','🪔','🏹','🔥'],'#fb923c');
+    burstCols=['#fbbf24','#fb923c','#f87171','#fde68a'];
+  } else if(kind==='india'){
+    html+='<div style="position:absolute;top:0;left:0;right:0;height:9px;background:linear-gradient(180deg,#f97316 33%,#ffffff 33% 66%,#16a34a 66%);"></div>';
+    html+='<div style="position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(59,130,246,.55);animation:grtSpin 8s linear infinite;background:repeating-conic-gradient(rgba(59,130,246,.45) 0 2deg,transparent 2deg 15deg);"></div>';
+    var kc=['🪁','🪁','🪁'];
+    for(i=0;i<3;i++) html+='<span style="position:absolute;top:'+(18+i*22)+'px;left:0;font-size:'+(18+i*3)+'px;filter:hue-rotate('+(i*120)+'deg);animation:grtKite '+(8+i*2)+'s '+(-i*3)+'s linear infinite;">'+kc[i]+'</span>';
+    stars(14); row(['🇮🇳','✨','🕊️','✨','🇮🇳']);
+    burstCols=['#f97316','#ffffff','#16a34a','#1d4ed8'];
+  } else if(kind==='holi'){
+    var hc=['#ec4899','#facc15','#22c55e','#3b82f6','#a855f7','#f97316'];
+    for(i=0;i<12;i++){ var col2=hc[i%6]; html+='<span style="position:absolute;left:'+(R()*90)+'%;top:'+(R()*75)+'%;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,'+col2+' 0%,'+col2+'aa 40%,transparent 70%);filter:blur(2px);animation:grtPuff '+(2.2+R()*1.6)+'s '+(-R()*3)+'s ease-out infinite;"></span>'; }
+    for(i=0;i<22;i++) html+='<span style="position:absolute;top:-10px;left:'+(R()*100)+'%;width:5px;height:5px;border-radius:50%;background:'+hc[i%6]+';--dx:'+(R()*40-20)+'px;animation:grtSnow '+(2.4+R()*2)+'s '+(-R()*4)+'s linear infinite;"></span>';
+    row(['🎨','💦','🌈','💦','🎨']);
+  } else if(kind==='ganesh'){
+    var fl=['🌺','🌼','🏵️'];
+    for(i=0;i<18;i++) html+='<span style="position:absolute;top:-14px;left:'+(R()*100)+'%;font-size:'+(12+R()*8)+'px;--dx:'+(R()*40-20)+'px;animation:grtSnow '+(4+R()*3)+'s '+(-R()*6)+'s linear infinite;">'+fl[i%3]+'</span>';
+    stars(16,'#fde68a'); row(['🪔','🌺','🍬','🌺','🪔'],'#fbbf24');
+  } else if(kind==='onam'){
+    html+='<div style="position:absolute;left:50%;top:50%;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;background:repeating-conic-gradient(#f97316 0 15deg,#facc15 15deg 30deg,#dc2626 30deg 45deg,#ffffff 45deg 60deg);opacity:.28;animation:grtSpin 14s linear infinite;"></div>';
+    var of=['🌼','🌸','🌻'];
+    for(i=0;i<16;i++) html+='<span style="position:absolute;top:-14px;left:'+(R()*100)+'%;font-size:'+(12+R()*8)+'px;--dx:'+(R()*40-20)+'px;animation:grtSnow '+(4+R()*3)+'s '+(-R()*6)+'s linear infinite;">'+of[i%3]+'</span>';
+    row(['🛶','🌼','🍌','🌼','🛶']);
+  } else if(kind==='pongal'){
+    html+='<div style="position:absolute;left:18px;top:14px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,#fff7ae,#fbbf24 60%,rgba(251,191,36,0) 72%);box-shadow:0 0 40px #fbbf24;"></div>';
+    for(i=0;i<5;i++) html+='<span style="position:absolute;top:'+(10+(i%3)*24)+'px;left:0;font-size:'+(16+R()*10)+'px;filter:hue-rotate('+(i*70)+'deg);animation:grtKite '+(7+R()*4)+'s '+(-R()*8)+'s linear infinite;">🪁</span>';
+    row(['🌾','🍚','🐄','🍚','🌾']);
+  } else if(kind==='national'){
+    html+='<div style="position:absolute;top:0;left:0;right:0;height:8px;display:flex;"><span style="width:22%;background:#dc2626;"></span><span style="flex:1;background:linear-gradient(180deg,#16a34a 33%,#ffffff 33% 66%,#111827 66%);"></span></div>';
+    stars(20); row(['🇦🇪','✨','🦅','✨','🇦🇪']);
+    burstCols=['#16a34a','#ffffff','#dc2626','#fde68a'];
+  } else {
+    stars(28); burstCols=[c,'#ffffff','#fde68a'];
+  }
+  fx.innerHTML=html;
+  if(burstCols){
+    var burst=function(){
+      if(_grtEl('grt-overlay').style.display==='none'){ clearInterval(_grtFxT); return; }
+      var col=burstCols[Math.floor(R()*burstCols.length)], w=document.createElement('div');
+      w.style.cssText='position:absolute;left:'+(10+R()*80)+'%;top:'+(16+R()*40)+'%;width:0;height:0;';
+      var n=18, r=26+R()*30;
+      for(var k=0;k<n;k++){ var p=document.createElement('span');
+        p.style.cssText='position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:'+col+';box-shadow:0 0 6px '+col+';--a:'+(k*360/n)+'deg;--r:'+r+'px;animation:grtBurst 1.2s cubic-bezier(.15,.7,.3,1) forwards;';
+        w.appendChild(p); }
+      fx.appendChild(w); setTimeout(function(){ w.remove(); },1300);
+    };
+    burst(); _grtFxT=setInterval(burst,kind==='newyear'?420:700);
+  }
+  return T.cf;
+}
 function grtClose(){ var o=_grtEl('grt-overlay'); if(o) o.style.display='none'; clearInterval(_grtFxT); _grtFxT=null; }
 function grtApply(){
   var g=_grtEl('grt-gift'); if(!g) return;
@@ -17282,6 +17430,7 @@ function grtApply(){
   if(on && !loggedIn) setTimeout(grtApply,1500);
   grtPlace();
   g.style.background=_grtSettings.color||'#f97316';
+  var gk=grtKind(_grtSettings); g.textContent=gk==='christmas'?'🎄':gk==='newyear'?'🎆':'🎁';
 }
 function grtPlace(){
   var g=_grtEl('grt-gift'); if(!g || g.style.display==='none') return;
@@ -17311,7 +17460,7 @@ function grtForm(){
   return { popup:_grtEl('grt-popup-t').checked, gift:_grtEl('grt-gift-t').checked, emoji:_grtEl('grt-emoji-i').value.trim()||'🎉', title:_grtEl('grt-title-i').value.trim(), message:_grtEl('grt-msg-i').value, btn:_grtEl('grt-btn-i').value.trim()||'Thank you!', color:_grtEl('grt-color-i').value, confetti:_grtEl('grt-confetti-t').checked };
 }
 function grtSetColor(c){ _grtEl('grt-color-i').value=c; }
-function grtTemplate(k){ var t=GRT_TEMPLATES[k]; if(!t) return; _grtEl('grt-emoji-i').value=t.emoji; _grtEl('grt-title-i').value=t.title; _grtEl('grt-msg-i').value=t.message; _grtEl('grt-color-i').value=t.color; }
+function grtTemplate(k){ var t=GRT_TEMPLATES[k]; if(!t) return; var Y=String(grtYearNext()); _grtEl('grt-emoji-i').value=t.emoji; _grtEl('grt-title-i').value=t.title.replace(/\{Y\}/g,Y); _grtEl('grt-msg-i').value=t.message.replace(/\{Y\}/g,Y); _grtEl('grt-color-i').value=t.color; }
 function grtPreview(){ grtOpen(grtForm()); }
 function grtAdminSave(){
   var s=grtForm(); _grtSettings=s; grtSaveLocal(s); grtApply();
@@ -19081,7 +19230,7 @@ function handleScanningASIN(e) {
         </div>
       </div>
       <div style="padding:18px 24px;display:flex;flex-direction:column;gap:16px;">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8b8aad;margin-right:8px;">Templates</div><button onclick="grtTemplate('dussehra')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🏹 Dussehra</button><button onclick="grtTemplate('diwali')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🪔 Diwali</button><button onclick="grtTemplate('birthday')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🎂 Birthday</button><button onclick="grtTemplate('eid')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🌙 Eid</button><button onclick="grtTemplate('newyear')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🎆 New Year</button></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8b8aad;margin-right:8px;">Templates</div><button onclick="grtTemplate('dussehra')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🏹 Dussehra</button><button onclick="grtTemplate('diwali')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🪔 Diwali</button><button onclick="grtTemplate('birthday')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🎂 Birthday</button><button onclick="grtTemplate('eid')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🌙 Eid</button><button onclick="grtTemplate('newyear')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🎆 New Year</button><button onclick="grtTemplate('christmas')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🎄 Christmas</button><button onclick="grtTemplate('national')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🇦🇪 National Day</button><button onclick="grtTemplate('independence')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🇮🇳 Independence Day</button><button onclick="grtTemplate('republic')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🇮🇳 Republic Day</button><button onclick="grtTemplate('holi')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🎨 Holi</button><button onclick="grtTemplate('ganesh')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🪷 Ganesh Chaturthi</button><button onclick="grtTemplate('onam')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🌼 Onam</button><button onclick="grtTemplate('pongal')" style="padding:7px 12px;border-radius:8px;border:1px solid #2e2c45;background:rgba(15,14,23,0.7);color:#e8e6ff;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;">🪁 Sankranti / Pongal</button></div>
         <div style="display:grid;grid-template-columns:90px minmax(0,1fr) 170px;gap:12px;">
           <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8b8aad;">Emoji</div><input id="grt-emoji-i" maxlength="4" style="width:100%;box-sizing:border-box;background:rgba(15,14,23,0.7);border:1px solid #2e2c45;border-radius:10px;padding:10px 12px;color:#e8e6ff;font-family:'Syne',sans-serif;font-size:13px;text-align:center;font-size:20px;padding:6px;"></div>
           <div style="display:flex;flex-direction:column;gap:6px;"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8b8aad;">Title</div><input id="grt-title-i" placeholder="Happy Dussehra!" style="width:100%;box-sizing:border-box;background:rgba(15,14,23,0.7);border:1px solid #2e2c45;border-radius:10px;padding:10px 12px;color:#e8e6ff;font-family:'Syne',sans-serif;font-size:13px;"></div>
