@@ -181,7 +181,7 @@ var metricMeta = [
   {key:'pqa',    label:'Produce QA',   max:5,  targetLabel:'>95%', unit:'%'},
   {key:'conc',   label:'Concessions',  max:10, targetLabel:'<0.5%', unit:'%'},
   {key:'whd',    label:'WHD',          max:5,  targetLabel:'<0.15%', unit:'%'},
-  {key:'whl',    label:'WHL (GMS)',    max:10, targetLabel:'>-0.1%', unit:'%'}
+  {key:'whl',    label:'WHL (GMS)',    max:10, targetLabel:'<0.1%', unit:'%'}
 ];
 
 var scoreFns = {
@@ -195,7 +195,8 @@ var scoreFns = {
   pqa:     function(v){ return v>=95?5:(v>=85?2.5:0); },
   conc:    function(v){ return v<0.5?10:(v<0.65?8:0); },
   whd:     function(v){ return v<0.15?5:(v<0.5?2.5:0); },
-  whl:     function(v){ return v>-0.1?10:(v>=-0.5?2.5:0); }
+  // WHL: any minus value = 10; plus values: <0.1% = 10, <0.5% = 2.5, else 0
+  whl:     function(v){ return v<0.1?10:(v<0.5?2.5:0); }
 };
 
 function meta_target_line(m){ return 'max '+m.max+' · '+m.targetLabel; }
@@ -211,7 +212,7 @@ var SLABS = {
   pqa:   [['≥95%',5],['85–95%',2.5],['<85%',0]],
   conc:  [['<0.5%',10],['0.5–0.65%',8],['≥0.65%',0]],
   whd:   [['<0.15%',5],['0.15–0.5%',2.5],['≥0.5%',0]],
-  whl:   [['>-0.1%',10],['-0.5 to -0.1%',2.5],['<-0.5%',0]]
+  whl:   [['<0.1%',10],['0.1–0.5%',2.5],['≥0.5%',0]]
 };
 function slabHtml(m){
   var s=SLABS[m.key]; if(!s) return '';
