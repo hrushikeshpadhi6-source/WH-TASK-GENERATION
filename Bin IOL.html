@@ -141,7 +141,7 @@
   <div id="iol" class="card" style="display:none;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
       <div><div style="font-size:15px;font-weight:800;">Live inventory by location</div><div id="iol-sub" style="font-size:12px;color:#5d6b7a;margin-top:2px;"></div></div>
-      <button class="btn btn-line" style="padding:8px 14px;font-size:12px;" onclick="iolExport()">Export Bin IOL</button>
+      <div style="display:flex;gap:8px;"><button id="iol-all" class="btn btn-line" style="padding:8px 14px;font-size:12px;" onclick="iolToggle()">Show all</button><button class="btn btn-line" style="padding:8px 14px;font-size:12px;" onclick="iolExport()">Export Bin IOL</button></div>
     </div>
     <div id="iol-kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;"></div>
     <div style="font-size:12px;color:#5d6b7a;margin:14px 0 6px;">Click a row to see its ASINs</div>
@@ -177,11 +177,14 @@ function wireDrop(dropId,inputId,handler){
   d.addEventListener('drop',function(e){if(e.dataTransfer.files.length)handler(Array.prototype.slice.call(e.dataTransfer.files));});
 }
 // ---- Bin IOL ----
-var IOL=null;
+var IOL=null, IOL_ALL=false;   // by default only totes, DMG and TSCRET; Show all adds freezer, chiller, other
+var IOL_MAIN=['tote','dmg','tscret'];
+function iolVis(c){ return IOL_ALL||IOL_MAIN.indexOf(c.k)>-1; }
+function iolToggle(){ IOL_ALL=!IOL_ALL; if(RAW) render(); }
 var IOL_CATS=[
   {k:'tote',  n:'Totes',             c:'#2563eb'},
   {k:'dmg',   n:'DMG bins',          c:'#dc2626'},
-  {k:'tscret',n:'TSCRET bins',       c:'#7c3aed'},
+  {k:'tscret',n:'TSCRET bins',       c:'#eab308'},
   {k:'frz',   n:'Freezer',           c:'#0ea5e9'},
   {k:'chl',   n:'Chiller',           c:'#0d9488'},
   {k:'oth',   n:'Other bins',        c:'#64748b'}
@@ -228,12 +231,15 @@ function iolBuild(rows,kL,kT,kA,kQ,kN,name){
   var hasAge=!!AGE.col;
   $('iol-sub').textContent=name+' · '+f(rows.length)+' rows';
   var kp='<div style="border:1px solid #d7dee6;border-radius:12px;padding:12px;background:#0f172a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:.75;">TOTAL LIVE INVENTORY</div><div style="font-size:22px;font-weight:800;margin-top:4px;">'+f(tot.units)+' units</div><div style="font-size:12px;opacity:.8;">'+f(n(tot.asins))+' ASINs · '+f(n(tot.locs))+' locations</div></div>';
-  IOL_CATS.forEach(function(c){ var b=C[c.k]; kp+='<div style="border:1px solid #d7dee6;border-left:4px solid '+c.c+';border-radius:12px;padding:12px;background:#fff;"><div style="font-size:11px;font-weight:700;color:'+c.c+';">'+c.n.toUpperCase()+'</div><div style="font-size:20px;font-weight:800;margin-top:4px;">'+f(b.units)+' units</div><div style="font-size:12px;color:#5d6b7a;">'+f(n(b.asins))+' ASINs</div></div>'; });
+  IOL_CATS.filter(iolVis).forEach(function(c){ var b=C[c.k]; kp+='<div style="border:1px solid #d7dee6;border-left:4px solid '+c.c+';border-radius:12px;padding:12px;background:#fff;"><div style="font-size:11px;font-weight:700;color:'+c.c+';">'+c.n.toUpperCase()+'</div><div style="font-size:20px;font-weight:800;margin-top:4px;">'+f(b.units)+' units</div><div style="font-size:12px;color:#5d6b7a;">'+f(n(b.asins))+' ASINs</div></div>'; });
   $('iol-kpi').innerHTML=kp;
+  if($('iol-all')) $('iol-all').textContent=IOL_ALL?'Show less':'Show all (freezer, chiller, other)';
   var tb='';
   var ag=function(b,i){ return b.bk?f(b.bk[i]):'-'; };
-  IOL_CATS.forEach(function(c){ var b=C[c.k]; tb+='<tr style="cursor:pointer;" onclick="iolShow(\''+c.k+'\')"><td style="text-align:left;font-weight:700;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+c.c+';margin-right:6px;"></span>'+c.n+'</td><td>'+f(n(b.locs))+'</td><td>'+f(n(b.asins))+'</td><td style="font-weight:700;">'+f(b.units)+'</td><td>'+(tot.units?(b.units/tot.units*100).toFixed(1):'0.0')+'%</td></tr>'; });
-  tb+='<tr style="background:#f1f5f9;font-weight:800;"><td style="text-align:left;">Total</td><td>'+f(n(tot.locs))+'</td><td>'+f(n(tot.asins))+'</td><td>'+f(tot.units)+'</td><td>100%</td></tr>';
+  IOL_CATS.filter(iolVis).forEach(function(c){ var b=C[c.k]; tb+='<tr style="cursor:pointer;" onclick="iolShow(\''+c.k+'\')"><td style="text-align:left;font-weight:700;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+c.c+';margin-right:6px;"></span>'+c.n+'</td><td>'+f(n(b.locs))+'</td><td>'+f(n(b.asins))+'</td><td style="font-weight:700;">'+f(b.units)+'</td><td>'+(tot.units?(b.units/tot.units*100).toFixed(1):'0.0')+'%</td></tr>'; });
+  // total of the rows shown (Totes + DMG + TSCRET by default, everything with Show all)
+  var vs={locs:{},asins:{},units:0}; IOL_CATS.filter(iolVis).forEach(function(c){ var b=C[c.k]; Object.assign(vs.locs,b.locs); Object.assign(vs.asins,b.asins); vs.units+=b.units; });
+  tb+='<tr style="background:#f1f5f9;font-weight:800;"><td style="text-align:left;">Total</td><td>'+f(n(vs.locs))+'</td><td>'+f(n(vs.asins))+'</td><td>'+f(vs.units)+'</td><td>'+(tot.units?(vs.units/tot.units*100).toFixed(1):'0.0')+'%</td></tr>';
   $('iol-tb').innerHTML=tb; $('iol-det').innerHTML='';
   $('iol-pfx').innerHTML=Object.keys(P).sort(function(a,b){return P[b]-P[a];}).map(function(p){return '<span style="border:1px solid #d7dee6;border-radius:999px;padding:3px 10px;"><b>'+esc(p)+'</b> · '+f(P[p])+' units</span>';}).join('');
   $('iol').style.display='';
