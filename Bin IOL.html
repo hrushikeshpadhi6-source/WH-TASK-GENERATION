@@ -106,6 +106,13 @@
   .store .code{font-size:56px;font-weight:900;letter-spacing:1px;line-height:1;}
   .store .nm{font-size:18px;font-weight:700;opacity:.85;}
   .store .meta{font-size:12px;opacity:.7;margin-top:4px;}
+  .store .live{display:flex;gap:10px;flex-wrap:wrap;flex:1;justify-content:flex-end;}
+  .store .lv{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 14px;min-width:108px;}
+  .store .lv .t{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.75;}
+  .store .lv .v{font-size:20px;font-weight:900;margin-top:2px;}
+  .store .lv .s{font-size:11px;opacity:.75;}
+  .age{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;}
+  .a1{background:#dcfce7;color:#166534;} .a2{background:#fef3c7;color:#92400e;} .a3{background:#ffedd5;color:#9a3412;} .a4{background:#fee2e2;color:#b91c1c;}
   .schip{border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:6px 14px;font:800 13px inherit;font-family:inherit;cursor:pointer;}
   .schip.on{background:#fff;color:#0f172a;border-color:#fff;}
 </style>
@@ -117,10 +124,8 @@
   <div style="border-bottom:2px solid #11161c;padding-bottom:16px;">
     <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#5d6b7a;font-weight:700;margin:0 0 6px;">Inventory · Bin IOL</p>
     <h1 style="font-size:26px;line-height:1.1;margin:0;font-weight:800;">Bin IOL</h1>
-    <p style="font-size:13px;color:#5d6b7a;margin:7px 0 0;max-width:720px;line-height:1.5;">Upload the Real Time Inventory to see the total live inventory (ASINs and units) and how much sits in totes, DMG bins, TSCRET bins, freezer, chiller and other bins.</p>
+    <p style="font-size:13px;color:#5d6b7a;margin:7px 0 0;max-width:720px;line-height:1.5;">Upload the Real Time Inventory to see the total live inventory (ASINs and units), how much sits in totes, DMG bins, TSCRET bins, freezer, chiller and other bins, and how many days the ASINs have been there.</p>
   </div>
-
-  <div id="store" class="store" style="display:none;"></div>
 
   <div class="card" style="margin:18px 0 16px;">
     <label id="d-inv" class="drop" for="f-inv">
@@ -130,6 +135,8 @@
       <div id="s-inv" style="font-size:12px;font-weight:700;margin-top:10px;color:#9aa5b1;">Not uploaded</div>
     </label>
   </div>
+  <div id="store" class="store" style="display:none;"></div>
+
 
   <div id="iol" class="card" style="display:none;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
@@ -189,6 +196,20 @@ function iolCat(loc,tote){
   return 'oth';
 }
 function iolPfx(loc){ var l=String(loc||'').toUpperCase().trim(); if(l.indexOf(':')>0) return l.split(':')[0]; var m=l.match(/^(P-\d+-[A-Z]|[A-Z]+(?:-[A-Z]+)?)/); return m?m[1]:(l?'(no prefix)':'(blank)'); }
+// days in bin: from an age / days column, else from a date column (today minus that date)
+var AGE={col:'',mode:''};
+function ageCol(keys){
+  var d=pick(keys,['daysinbin','dayinbin','days','age','agedays','ageindays','aging','ageing','dwelldays','dwell','daysonhand']);
+  if(d) return {col:d,mode:'days'};
+  var t=pick(keys,['receiveddate','receivedate','received','stowdate','stowedat','stowtime','inbounddate','putawaydate','firstreceiveddate','lastreceiveddate','creationdate','createddate','createdat','lastmoveddate','lastmovement','lastupdated','lastupdatedtime','updatedat','timestamp','datetime','date']);
+  return t?{col:t,mode:'date'}:{col:'',mode:''};
+}
+function toDate(v){ if(v==null||v==='') return null; if(v instanceof Date) return v; if(typeof v==='number'&&v>20000&&v<80000) return new Date(Math.round((v-25569)*86400000));
+  var s=String(v).trim(), m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if(m){ var a=+m[1],b=+m[2]; return a>12?new Date(+m[3],b-1,a):new Date(+m[3],a-1,b); }
+  var d=new Date(s.replace(' ','T')); return isNaN(d)?null:d; }
+function rowDays(r){ if(!AGE.col) return null; var v=r[AGE.col]; if(AGE.mode==='days'){ var n=parseFloat(String(v).replace(/,/g,'')); return isNaN(n)?null:n; }
+  var d=toDate(v); if(!d) return null; return Math.max(0,Math.floor((Date.now()-d.getTime())/86400000)); }
+function ageCls(d){ return d==null?'':d<=7?'a1':d<=30?'a2':d<=60?'a3':'a4'; }
 function iolBuild(rows,kL,kT,kA,kQ,kN,name){
   var C={}, A={}, P={}, tot={asins:{},units:0,locs:{}};
   IOL_CATS.forEach(function(c){C[c.k]={asins:{},units:0,locs:{},items:{}};});
@@ -197,17 +218,20 @@ function iolBuild(rows,kL,kT,kA,kQ,kN,name){
     var loc=kL?String(r[kL]||'').trim():'', tote=kT&&r[kT]?String(r[kT]).trim():'';
     var q=kQ?num(r[kQ]):1, k=iolCat(loc,tote), b=C[k], L=tote||loc;
     b.asins[asin]=1; b.units+=q; if(L) b.locs[L]=1;
-    var it=b.items[asin]||(b.items[asin]={asin:asin,title:kN?r[kN]:'',units:0,locs:{}}); it.units+=q; if(L) it.locs[L]=1;
+    var it=b.items[asin]||(b.items[asin]={asin:asin,title:kN?r[kN]:'',units:0,locs:{},days:null}); it.units+=q; if(L) it.locs[L]=1;
+    var dd=rowDays(r); if(dd!=null){ if(it.days==null||dd>it.days) it.days=dd; b.dsum=(b.dsum||0)+dd*q; b.dq=(b.dq||0)+q; if(b.dmax==null||dd>b.dmax) b.dmax=dd; var bk=dd<=7?0:dd<=30?1:dd<=60?2:3; b.bk=b.bk||[0,0,0,0]; b.bk[bk]+=q; }
     tot.asins[asin]=1; tot.units+=q; if(L) tot.locs[L]=1;
     var pf=iolPfx(tote?'TOTE:':loc); P[pf]=(P[pf]||0)+q;
   });
   IOL={name:name,C:C,tot:tot,P:P};
   var n=function(o){return Object.keys(o).length;}, f=function(v){return Math.round(v).toLocaleString('en-US');};
+  var hasAge=!!AGE.col;
   $('iol-sub').textContent=name+' · '+f(rows.length)+' rows';
   var kp='<div style="border:1px solid #d7dee6;border-radius:12px;padding:12px;background:#0f172a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:.75;">TOTAL LIVE INVENTORY</div><div style="font-size:22px;font-weight:800;margin-top:4px;">'+f(tot.units)+' units</div><div style="font-size:12px;opacity:.8;">'+f(n(tot.asins))+' ASINs · '+f(n(tot.locs))+' locations</div></div>';
   IOL_CATS.forEach(function(c){ var b=C[c.k]; kp+='<div style="border:1px solid #d7dee6;border-left:4px solid '+c.c+';border-radius:12px;padding:12px;background:#fff;"><div style="font-size:11px;font-weight:700;color:'+c.c+';">'+c.n.toUpperCase()+'</div><div style="font-size:20px;font-weight:800;margin-top:4px;">'+f(b.units)+' units</div><div style="font-size:12px;color:#5d6b7a;">'+f(n(b.asins))+' ASINs</div></div>'; });
   $('iol-kpi').innerHTML=kp;
   var tb='';
+  var ag=function(b,i){ return b.bk?f(b.bk[i]):'-'; };
   IOL_CATS.forEach(function(c){ var b=C[c.k]; tb+='<tr style="cursor:pointer;" onclick="iolShow(\''+c.k+'\')"><td style="text-align:left;font-weight:700;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+c.c+';margin-right:6px;"></span>'+c.n+'</td><td>'+f(n(b.locs))+'</td><td>'+f(n(b.asins))+'</td><td style="font-weight:700;">'+f(b.units)+'</td><td>'+(tot.units?(b.units/tot.units*100).toFixed(1):'0.0')+'%</td></tr>'; });
   tb+='<tr style="background:#f1f5f9;font-weight:800;"><td style="text-align:left;">Total</td><td>'+f(n(tot.locs))+'</td><td>'+f(n(tot.asins))+'</td><td>'+f(tot.units)+'</td><td>100%</td></tr>';
   $('iol-tb').innerHTML=tb; $('iol-det').innerHTML='';
@@ -216,10 +240,10 @@ function iolBuild(rows,kL,kT,kA,kQ,kN,name){
 }
 function iolShow(k){
   if(!IOL) return; var c=IOL_CATS.filter(function(x){return x.k===k;})[0], b=IOL.C[k];
-  var its=Object.keys(b.items).map(function(a){return b.items[a];}).sort(function(x,y){return y.units-x.units;});
+  var its=Object.keys(b.items).map(function(a){return b.items[a];}).sort(function(x,y){return AGE.col?((y.days==null?-1:y.days)-(x.days==null?-1:x.days))||(y.units-x.units):y.units-x.units;});
   if(!its.length){ $('iol-det').innerHTML='<div style="font-size:13px;color:#5d6b7a;">No '+c.n+' in this file.</div>'; return; }
-  var h='<div style="font-size:13px;font-weight:800;margin-bottom:6px;color:'+c.c+';">'+c.n+' · '+its.length+' ASINs</div><div style="max-height:360px;overflow:auto;border:1px solid #e5e9ef;border-radius:10px;"><table><thead><tr><th style="text-align:left;">ASIN</th><th style="text-align:left;">Title</th><th>Units</th><th style="text-align:left;">Locations</th></tr></thead><tbody>';
-  its.slice(0,1000).forEach(function(it){ var L=Object.keys(it.locs); h+='<tr><td class="mono" style="text-align:left;">'+esc(it.asin)+'</td><td style="text-align:left;max-width:320px;">'+esc(String(it.title||'').slice(0,80))+'</td><td style="font-weight:700;">'+Math.round(it.units)+'</td><td class="mono" style="text-align:left;font-size:11px;">'+esc(L.slice(0,4).join(', ')+(L.length>4?' +'+(L.length-4):''))+'</td></tr>'; });
+  var h='<div style="font-size:13px;font-weight:800;margin-bottom:6px;color:'+c.c+';">'+c.n+' · '+its.length+' ASINs'+(AGE.col?'<span style="font-size:11px;font-weight:600;color:#5d6b7a;"> · days in bin from "'+esc(AGE.col)+'"</span>':'<span style="font-size:11px;font-weight:600;color:#5d6b7a;"> · no date column in the file, days not shown</span>')+'</div><div style="max-height:360px;overflow:auto;border:1px solid #e5e9ef;border-radius:10px;"><table><thead><tr><th style="text-align:left;">ASIN</th><th style="text-align:left;">Title</th><th>Units</th>'+(AGE.col?'<th>Days in bin</th>':'')+'<th style="text-align:left;">Locations</th></tr></thead><tbody>';
+  its.slice(0,1000).forEach(function(it){ var L=Object.keys(it.locs); h+='<tr><td class="mono" style="text-align:left;">'+esc(it.asin)+'</td><td style="text-align:left;max-width:320px;">'+esc(String(it.title||'').slice(0,80))+'</td><td style="font-weight:700;">'+Math.round(it.units)+'</td>'+(AGE.col?'<td>'+(it.days!=null?'<span class="age '+ageCls(it.days)+'">'+Math.round(it.days)+' d</span>':'-')+'</td>':'')+'<td class="mono" style="text-align:left;font-size:11px;">'+esc(L.slice(0,4).join(', ')+(L.length>4?' +'+(L.length-4):''))+'</td></tr>'; });
   $('iol-det').innerHTML=h+'</tbody></table></div>';
 }
 function iolExport(){
@@ -228,7 +252,7 @@ function iolExport(){
   IOL_CATS.forEach(function(c){ var b=IOL.C[c.k]; sum.push({'Location type':c.n,Locations:n(b.locs),ASINs:n(b.asins),Units:Math.round(b.units),'% of units':IOL.tot.units?+(b.units/IOL.tot.units*100).toFixed(1):0}); });
   sum.push({'Location type':'Total',Locations:n(IOL.tot.locs),ASINs:n(IOL.tot.asins),Units:Math.round(IOL.tot.units),'% of units':100});
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sum),'Bin IOL');
-  IOL_CATS.forEach(function(c){ var b=IOL.C[c.k], r=Object.keys(b.items).map(function(a){var it=b.items[a];return {ASIN:it.asin,Title:it.title||'',Units:Math.round(it.units),Locations:Object.keys(it.locs).join(', ')};}).sort(function(x,y){return y.Units-x.Units;});
+  IOL_CATS.forEach(function(c){ var b=IOL.C[c.k], r=Object.keys(b.items).map(function(a){var it=b.items[a];return {ASIN:it.asin,Title:it.title||'',Units:Math.round(it.units),'Days in bin':it.days!=null?Math.round(it.days):'',Locations:Object.keys(it.locs).join(', ')};}).sort(function(x,y){return y.Units-x.Units;});
     if(r.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r),c.n.slice(0,31)); });
   XLSX.writeFile(wb,'Bin_IOL_'+new Date().toISOString().slice(0,10)+'.xlsx');
 }
@@ -239,8 +263,10 @@ function storeOf(v){ return String(v||'').trim().toUpperCase().replace(/_SS$/,''
 function drawStore(stores){
   var el=$('store'); if(!RAW) { el.style.display='none'; return; }
   var code=CUR_STORE||(stores.length===1?stores[0]:'ALL STORES'), nm=STORE_NAMES[code]||(code==='ALL STORES'?stores.length+' stores in file':'');
-  var h='<div><div class="code">'+esc(code)+'</div>'+(nm?'<div class="nm">'+esc(nm)+'</div>':'')+'<div class="meta">'+esc(RAW.name)+'</div></div>';
-  if(stores.length>1){ h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;"><button class="schip'+(CUR_STORE?'':' on')+'" onclick="pickStore(\'\')">All</button>'+stores.map(function(s){return '<button class="schip'+(CUR_STORE===s?' on':'')+'" onclick="pickStore(\''+esc(s)+'\')">'+esc(s)+'</button>';}).join('')+'</div>'; }
+  var h='<div><div class="code">'+esc(code)+'</div>'+(nm?'<div class="nm">'+esc(nm)+'</div>':'')+'<div class="meta">'+esc(RAW.name)+'</div>'+(stores.length>1?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">':'');
+  if(stores.length>1){ h+='<button class="schip'+(CUR_STORE?'':' on')+'" onclick="pickStore(\'\')">All</button>'+stores.map(function(s){return '<button class="schip'+(CUR_STORE===s?' on':'')+'" onclick="pickStore(\''+esc(s)+'\')">'+esc(s)+'</button>';}).join('')+'</div>'; }
+  h+='</div>';
+  if(false){ h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;"><button class="schip'+(CUR_STORE?'':' on')+'" onclick="pickStore(\'\')">All</button>'+stores.map(function(s){return '<button class="schip'+(CUR_STORE===s?' on':'')+'" onclick="pickStore(\''+esc(s)+'\')">'+esc(s)+'</button>';}).join('')+'</div>'; }
   el.innerHTML=h; el.style.display='';
 }
 function pickStore(s){ CUR_STORE=s; render(); }
@@ -258,6 +284,7 @@ wireDrop('d-inv','f-inv',function(files){
     if(!k.A||(!k.L&&!k.T)){$('s-inv').textContent='Missing ASIN / LocationId column';$('s-inv').style.color='#b91c1c';return;}
     var st={}; if(k.W) rows.forEach(function(r){var s=storeOf(r[k.W]); if(s) st[s]=1;});
     var stores=Object.keys(st).sort();
+    AGE=ageCol(keys);
     RAW={name:f.name,rows:rows,k:k,stores:stores}; CUR_STORE=stores.length===1?stores[0]:'';
     $('d-inv').classList.add('ok');$('s-inv').style.color='#166534';
     $('s-inv').textContent='✓ '+f.name+' · '+rows.length.toLocaleString('en-US')+' rows'+(stores.length?' · '+stores.join(', '):'');
