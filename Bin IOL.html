@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- DMS GUARD: login check + maintenance lock + activity log -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+  var TOOL_ID='biniol', TOOL_LABEL='Bin IOL', ADMIN='hrushikeshpadhi6@gmail.com';
+  var cfg={apiKey:"AIzaSyBAKX9NbuCVI8V5-I_l0VrlgAtgV3fw2n0",authDomain:"hp-world-darkstore.firebaseapp.com",projectId:"hp-world-darkstore"};
+  var hid=false; try{ hid=(JSON.parse(localStorage.getItem('dms_hidden_tools')||'[]')||[]).indexOf(TOOL_ID)>-1; }catch(e){}
+  if(hid){ document.documentElement.style.visibility='hidden'; setTimeout(function(){ document.documentElement.style.visibility=''; },5000); }
+  function lock(msg){
+    document.documentElement.style.visibility='';
+    var go=function(){ if(document.getElementById('dms-lock')) return; var d=document.createElement('div'); d.id='dms-lock';
+      d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0f0e17;color:#e8e6ff;display:flex;align-items:center;justify-content:center;font-family:Syne,system-ui,sans-serif;padding:24px;';
+      d.innerHTML='<div style="max-width:420px;text-align:center;background:#1a1928;border:1px solid #2e2c45;border-radius:16px;padding:32px 28px;"><div style="font-size:40px;margin-bottom:10px;">🔧</div><div style="font-size:20px;font-weight:800;margin-bottom:8px;">'+TOOL_LABEL+' is under maintenance</div><div style="font-size:14px;color:#a8a6c8;line-height:1.5;margin-bottom:22px;">'+msg+'</div><a href="index.html" style="display:inline-block;padding:11px 22px;border-radius:10px;background:#10B981;color:#04130d;font-weight:800;text-decoration:none;">← Back to Home</a></div>';
+      document.body.appendChild(d); document.body.style.overflow='hidden'; };
+    if(document.body) go(); else document.addEventListener('DOMContentLoaded',go);
+  }
+  function unlock(){ document.documentElement.style.visibility=''; var d=document.getElementById('dms-lock'); if(d){ d.remove(); document.body.style.overflow=''; } }
+  if(!window.firebase){ unlock(); return; }
+  try{ if(!firebase.apps.length) firebase.initializeApp(cfg); }catch(e){ unlock(); return; }
+  var auth=firebase.auth(), db=firebase.firestore(), beat=null;
+  auth.onAuthStateChanged(function(u){
+    if(!u){ location.href='index.html'; return; }
+    var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myHid=[], myName='';
+    function check(){ if(!isAdmin && myHid.indexOf(TOOL_ID)>-1){ lock('This tool is not available for your account.'); return; } if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
+    function ping(){}
+    var logged=false;
+    function logOpen(){ if(logged) return; logged=true; try{
+      var ua=navigator.userAgent, dev=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Browser';
+      var nm=u.displayName||myName||email.split('@')[0];
+      try{ var lu=JSON.parse(localStorage.getItem('dstpro_user_info')||'{}'); if(lu&&lu.name&&!/^dms\s*pro$/i.test(lu.name)) nm=lu.name; }catch(e){}
+      new Image().src='https://script.google.com/macros/s/AKfycbwon0Yz0Lq7gkXs3KMAUGt0FUQxVPbPR-6_RoDdYQAeAObnL9VDYvloCzfkkcg9H5bsSw/exec?action=trackActivity&name='+encodeURIComponent(nm)+'&tool='+encodeURIComponent(TOOL_LABEL)+'&action='+encodeURIComponent('Opened')+'&ts='+encodeURIComponent(new Date().toISOString())+'&device='+encodeURIComponent(dev);
+    }catch(e){} }
+    db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; myHid=Array.isArray(x.hiddenTools)?x.hiddenTools:[]; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
+    db.collection('app_settings').doc('tool_visibility').get().then(function(d){ hidden=(d.exists&&Array.isArray(d.data().hidden))?d.data().hidden:[]; try{ localStorage.setItem('dms_hidden_tools',JSON.stringify(hidden)); }catch(e){} check(); }).catch(function(){ unlock(); });
+    
+    
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var K='dms_session_date';
+  function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+  function valid(){try{var v=localStorage.getItem(K);return !!v && v===today();}catch(e){return true;}}
+  function kick(){try{localStorage.removeItem(K);}catch(e){}location.href='index.html';}
+  var framed=false; try{framed=window.self!==window.top;}catch(e){framed=true;}
+  if(framed) return;
+  if(!valid()){ kick(); return; }
+  var now=new Date(), b=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,59,0);
+  setTimeout(kick, Math.max(0,b.getTime()-now.getTime())+500);
+  window.addEventListener('storage', function(e){ if(e.key===K && !e.newValue){ kick(); } });
+})();
+</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bin IOL</title>
+<script>
+(function(){
+  function load(urls,test){ var i=0; (function next(){ if(test()||i>=urls.length) return; var s=document.createElement('script'); s.src=urls[i++]; s.async=true; s.onerror=next; s.onload=function(){ if(!test()) next(); }; document.head.appendChild(s); })(); }
+  load(["https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js","https://unpkg.com/papaparse@5.4.1/papaparse.min.js","https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"],function(){return !!window.Papa;});
+  load(["https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js","https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"],function(){return !!window.XLSX;});
+})();
+</script>
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  a{color:#4361ee;} a:hover{color:#1a1830;}
+  body{background:#e8ecf3;color:#11161c;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding:30px 28px 90px;}
+  .card{background:#fff;border:1px solid #d7dee6;border-radius:14px;padding:20px 22px;}
+  .lbl{font-size:11px;letter-spacing:.18em;font-weight:800;color:#5d6b7a;}
+  .seg{display:flex;gap:4px;background:#eef1f6;border-radius:9px;padding:4px;}
+  .seg button{flex:1;border:none;background:transparent;padding:8px 12px;border-radius:7px;font:700 12px inherit;font-family:inherit;color:#5d6b7a;cursor:pointer;}
+  .seg button.on{background:#fff;color:#11161c;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+  .drop{display:block;border:2px dashed #d7dee6;border-radius:12px;padding:22px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;}
+  .drop:hover,.drop.drag{border-color:#1a1830;background:#f7f8fb;}
+  .drop.ok{border-style:solid;border-color:#16a34a;background:#f0fdf4;}
+  textarea{width:100%;min-height:150px;border:1px solid #d7dee6;border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;outline:none;color:#11161c;}
+  textarea:focus{border-color:#1a1830;}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:10px;border:none;font:800 13px inherit;font-family:inherit;cursor:pointer;letter-spacing:.3px;}
+  .btn-dark{background:#1a1830;color:#fff;} .btn-dark:hover{background:#11161c;}
+  .btn-line{background:#fff;color:#11161c;border:1.5px solid #d7dee6;} .btn-line:hover{border-color:#1a1830;}
+  .kpi{background:#fff;border:1px solid #d7dee6;border-radius:12px;padding:14px 16px;}
+  .kpi .v{font-size:26px;font-weight:800;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums;}
+  .kpi .k{font-size:11px;font-weight:700;color:#5d6b7a;letter-spacing:.08em;text-transform:uppercase;}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;}
+  .tab{border:1.5px solid #d7dee6;background:#fff;border-radius:30px;padding:8px 16px;font:700 12px inherit;font-family:inherit;cursor:pointer;color:#5d6b7a;display:inline-flex;gap:8px;align-items:center;}
+  .tab .n{background:#eef1f6;color:#11161c;border-radius:20px;padding:1px 8px;font-size:11px;}
+  .tab.on{background:#1a1830;border-color:#1a1830;color:#fff;} .tab.on .n{background:rgba(255,255,255,.18);color:#fff;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{position:sticky;top:0;background:#f3f5f9;text-align:left;padding:10px 12px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#5d6b7a;border-bottom:1px solid #d7dee6;white-space:nowrap;}
+  td{padding:9px 12px;border-bottom:1px solid #eef1f6;vertical-align:top;}
+  tr:hover td{background:#fafbfd;}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;}
+  .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:800;white-space:nowrap;}
+  .p-red{background:#fee2e2;color:#b91c1c;} .p-amb{background:#fef3c7;color:#92400e;} .p-grn{background:#dcfce7;color:#166534;} .p-blu{background:#e0e7ff;color:#3730a3;}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1.5px solid #fecaca;color:#b91c1c;border-radius:8px;padding:6px 10px;font:700 12px ui-monospace,Menlo,Consolas,monospace;}
+  .chip span{color:#5d6b7a;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:600;font-size:11px;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#11161c;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;display:none;z-index:99;}
+  .store{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:18px 24px;margin:18px 0 16px;}
+  .store .code{font-size:56px;font-weight:900;letter-spacing:1px;line-height:1;}
+  .store .nm{font-size:18px;font-weight:700;opacity:.85;}
+  .store .meta{font-size:12px;opacity:.7;margin-top:4px;}
+  .schip{border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:6px 14px;font:800 13px inherit;font-family:inherit;cursor:pointer;}
+  .schip.on{background:#fff;color:#0f172a;border-color:#fff;}
+</style>
+</head>
+<body>
+<div style="max-width:1320px;margin:0 auto;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #d7dee6;color:#5d6b7a;font-size:13px;font-weight:700;padding:8px 16px;border-radius:9px;text-decoration:none;margin-bottom:18px;white-space:nowrap;">← Back to dashboard</a>
+
+  <div style="border-bottom:2px solid #11161c;padding-bottom:16px;">
+    <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#5d6b7a;font-weight:700;margin:0 0 6px;">Inventory · Bin IOL</p>
+    <h1 style="font-size:26px;line-height:1.1;margin:0;font-weight:800;">Bin IOL</h1>
+    <p style="font-size:13px;color:#5d6b7a;margin:7px 0 0;max-width:720px;line-height:1.5;">Upload the Real Time Inventory to see the total live inventory (ASINs and units) and how much sits in totes, DMG bins, TSCRET bins, freezer, chiller and other bins.</p>
+  </div>
+
+  <div id="store" class="store" style="display:none;"></div>
+
+  <div class="card" style="margin:18px 0 16px;">
+    <label id="d-inv" class="drop" for="f-inv">
+      <input type="file" id="f-inv" accept=".csv,.xlsx,.xls" style="display:none;">
+      <div style="font-size:15px;font-weight:800;">Upload Real Time Inventory</div>
+      <div style="font-size:12px;color:#5d6b7a;margin-top:4px;">.csv / .xlsx · needs LocationId, ASIN, Quantity (Warehouse column for the store name)</div>
+      <div id="s-inv" style="font-size:12px;font-weight:700;margin-top:10px;color:#9aa5b1;">Not uploaded</div>
+    </label>
+  </div>
+
+  <div id="iol" class="card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+      <div><div style="font-size:15px;font-weight:800;">Live inventory by location</div><div id="iol-sub" style="font-size:12px;color:#5d6b7a;margin-top:2px;"></div></div>
+      <button class="btn btn-line" style="padding:8px 14px;font-size:12px;" onclick="iolExport()">Export Bin IOL</button>
+    </div>
+    <div id="iol-kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;"></div>
+    <div style="font-size:12px;color:#5d6b7a;margin:14px 0 6px;">Click a row to see its ASINs</div>
+    <div style="overflow:auto;"><table><thead><tr><th style="text-align:left;">Location type</th><th>Locations</th><th>ASINs</th><th>Units</th><th>% of units</th></tr></thead><tbody id="iol-tb"></tbody></table></div>
+    <div id="iol-det" style="margin-top:12px;"></div>
+    <details style="margin-top:12px;"><summary style="font-size:12px;color:#5d6b7a;cursor:pointer;">Location prefixes found in the file</summary><div id="iol-pfx" style="font-size:12px;margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;"></div></details>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+function $(id){return document.getElementById(id);}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none';},2200);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function nk(s){return String(s).toLowerCase().replace(/[^a-z0-9]/g,'');}
+function pick(keys,names){for(var i=0;i<names.length;i++)for(var j=0;j<keys.length;j++)if(nk(keys[j])===names[i])return keys[j];return null;}
+function num(v){var n=parseFloat(String(v).replace(/,/g,''));return isNaN(n)?0:n;}
+function U(s){return String(s||'').trim().toUpperCase();}
+
+function setMode(m){MODE=m;$('m-file').className=m==='file'?'on':'';$('m-paste').className=m==='paste'?'on':'';$('p-file').style.display=m==='file'?'':'none';$('p-paste').style.display=m==='paste'?'':'none';}
+
+function readFile(file,cb){
+  var ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){ if(!window.Papa) return cb(null,'CSV parser still loading — try again'); Papa.parse(file,{header:true,skipEmptyLines:true,complete:function(r){cb(r.data);},error:function(e){cb(null,e.message);}}); return; }
+  if(!window.XLSX) return cb(null,'Excel parser still loading — try again');
+  var fr=new FileReader(); fr.onload=function(){try{var wb=XLSX.read(fr.result,{type:'array'});cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}));}catch(e){cb(null,e.message);}}; fr.readAsArrayBuffer(file);
+}
+function wireDrop(dropId,inputId,handler){
+  var d=$(dropId),i=$(inputId);
+  i.addEventListener('change',function(){if(i.files.length)handler(Array.prototype.slice.call(i.files));});
+  ['dragenter','dragover'].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.add('drag');});});
+  ['dragleave','drop'].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.remove('drag');});});
+  d.addEventListener('drop',function(e){if(e.dataTransfer.files.length)handler(Array.prototype.slice.call(e.dataTransfer.files));});
+}
+// ---- Bin IOL ----
+var IOL=null;
+var IOL_CATS=[
+  {k:'tote',  n:'Totes',             c:'#2563eb'},
+  {k:'dmg',   n:'DMG bins',          c:'#dc2626'},
+  {k:'tscret',n:'TSCRET bins',       c:'#7c3aed'},
+  {k:'frz',   n:'Freezer',           c:'#0ea5e9'},
+  {k:'chl',   n:'Chiller',           c:'#0d9488'},
+  {k:'oth',   n:'Other bins',        c:'#64748b'}
+];
+function iolCat(loc,tote){
+  var l=String(loc||'').toUpperCase();
+  if(/T-?S-?CRET|SCRET|SECRET/.test(l)) return 'tscret';
+  if(tote||/TOTE/.test(l.split(':')[0])||/^TS[A-Z0-9]{6,}$/.test(l)) return 'tote';
+  if(/DMG|DAMAGE/.test(l)) return 'dmg';
+  if(/P-\d+-F|FREEZ|FROZEN/.test(l)) return 'frz';
+  if(/P-\d+-C|CHILL/.test(l)) return 'chl';
+  return 'oth';
+}
+function iolPfx(loc){ var l=String(loc||'').toUpperCase().trim(); if(l.indexOf(':')>0) return l.split(':')[0]; var m=l.match(/^(P-\d+-[A-Z]|[A-Z]+(?:-[A-Z]+)?)/); return m?m[1]:(l?'(no prefix)':'(blank)'); }
+function iolBuild(rows,kL,kT,kA,kQ,kN,name){
+  var C={}, A={}, P={}, tot={asins:{},units:0,locs:{}};
+  IOL_CATS.forEach(function(c){C[c.k]={asins:{},units:0,locs:{},items:{}};});
+  rows.forEach(function(r){
+    var asin=String(r[kA]||'').trim(); if(!asin) return;
+    var loc=kL?String(r[kL]||'').trim():'', tote=kT&&r[kT]?String(r[kT]).trim():'';
+    var q=kQ?num(r[kQ]):1, k=iolCat(loc,tote), b=C[k], L=tote||loc;
+    b.asins[asin]=1; b.units+=q; if(L) b.locs[L]=1;
+    var it=b.items[asin]||(b.items[asin]={asin:asin,title:kN?r[kN]:'',units:0,locs:{}}); it.units+=q; if(L) it.locs[L]=1;
+    tot.asins[asin]=1; tot.units+=q; if(L) tot.locs[L]=1;
+    var pf=iolPfx(tote?'TOTE:':loc); P[pf]=(P[pf]||0)+q;
+  });
+  IOL={name:name,C:C,tot:tot,P:P};
+  var n=function(o){return Object.keys(o).length;}, f=function(v){return Math.round(v).toLocaleString('en-US');};
+  $('iol-sub').textContent=name+' · '+f(rows.length)+' rows';
+  var kp='<div style="border:1px solid #d7dee6;border-radius:12px;padding:12px;background:#0f172a;color:#fff;"><div style="font-size:11px;font-weight:700;opacity:.75;">TOTAL LIVE INVENTORY</div><div style="font-size:22px;font-weight:800;margin-top:4px;">'+f(tot.units)+' units</div><div style="font-size:12px;opacity:.8;">'+f(n(tot.asins))+' ASINs · '+f(n(tot.locs))+' locations</div></div>';
+  IOL_CATS.forEach(function(c){ var b=C[c.k]; kp+='<div style="border:1px solid #d7dee6;border-left:4px solid '+c.c+';border-radius:12px;padding:12px;background:#fff;"><div style="font-size:11px;font-weight:700;color:'+c.c+';">'+c.n.toUpperCase()+'</div><div style="font-size:20px;font-weight:800;margin-top:4px;">'+f(b.units)+' units</div><div style="font-size:12px;color:#5d6b7a;">'+f(n(b.asins))+' ASINs</div></div>'; });
+  $('iol-kpi').innerHTML=kp;
+  var tb='';
+  IOL_CATS.forEach(function(c){ var b=C[c.k]; tb+='<tr style="cursor:pointer;" onclick="iolShow(\''+c.k+'\')"><td style="text-align:left;font-weight:700;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+c.c+';margin-right:6px;"></span>'+c.n+'</td><td>'+f(n(b.locs))+'</td><td>'+f(n(b.asins))+'</td><td style="font-weight:700;">'+f(b.units)+'</td><td>'+(tot.units?(b.units/tot.units*100).toFixed(1):'0.0')+'%</td></tr>'; });
+  tb+='<tr style="background:#f1f5f9;font-weight:800;"><td style="text-align:left;">Total</td><td>'+f(n(tot.locs))+'</td><td>'+f(n(tot.asins))+'</td><td>'+f(tot.units)+'</td><td>100%</td></tr>';
+  $('iol-tb').innerHTML=tb; $('iol-det').innerHTML='';
+  $('iol-pfx').innerHTML=Object.keys(P).sort(function(a,b){return P[b]-P[a];}).map(function(p){return '<span style="border:1px solid #d7dee6;border-radius:999px;padding:3px 10px;"><b>'+esc(p)+'</b> · '+f(P[p])+' units</span>';}).join('');
+  $('iol').style.display='';
+}
+function iolShow(k){
+  if(!IOL) return; var c=IOL_CATS.filter(function(x){return x.k===k;})[0], b=IOL.C[k];
+  var its=Object.keys(b.items).map(function(a){return b.items[a];}).sort(function(x,y){return y.units-x.units;});
+  if(!its.length){ $('iol-det').innerHTML='<div style="font-size:13px;color:#5d6b7a;">No '+c.n+' in this file.</div>'; return; }
+  var h='<div style="font-size:13px;font-weight:800;margin-bottom:6px;color:'+c.c+';">'+c.n+' · '+its.length+' ASINs</div><div style="max-height:360px;overflow:auto;border:1px solid #e5e9ef;border-radius:10px;"><table><thead><tr><th style="text-align:left;">ASIN</th><th style="text-align:left;">Title</th><th>Units</th><th style="text-align:left;">Locations</th></tr></thead><tbody>';
+  its.slice(0,1000).forEach(function(it){ var L=Object.keys(it.locs); h+='<tr><td class="mono" style="text-align:left;">'+esc(it.asin)+'</td><td style="text-align:left;max-width:320px;">'+esc(String(it.title||'').slice(0,80))+'</td><td style="font-weight:700;">'+Math.round(it.units)+'</td><td class="mono" style="text-align:left;font-size:11px;">'+esc(L.slice(0,4).join(', ')+(L.length>4?' +'+(L.length-4):''))+'</td></tr>'; });
+  $('iol-det').innerHTML=h+'</tbody></table></div>';
+}
+function iolExport(){
+  if(!IOL||!window.XLSX){ toast('Upload the Real Time Inventory file first'); return; }
+  var n=function(o){return Object.keys(o).length;}, wb=XLSX.utils.book_new(), sum=[];
+  IOL_CATS.forEach(function(c){ var b=IOL.C[c.k]; sum.push({'Location type':c.n,Locations:n(b.locs),ASINs:n(b.asins),Units:Math.round(b.units),'% of units':IOL.tot.units?+(b.units/IOL.tot.units*100).toFixed(1):0}); });
+  sum.push({'Location type':'Total',Locations:n(IOL.tot.locs),ASINs:n(IOL.tot.asins),Units:Math.round(IOL.tot.units),'% of units':100});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sum),'Bin IOL');
+  IOL_CATS.forEach(function(c){ var b=IOL.C[c.k], r=Object.keys(b.items).map(function(a){var it=b.items[a];return {ASIN:it.asin,Title:it.title||'',Units:Math.round(it.units),Locations:Object.keys(it.locs).join(', ')};}).sort(function(x,y){return y.Units-x.Units;});
+    if(r.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r),c.n.slice(0,31)); });
+  XLSX.writeFile(wb,'Bin_IOL_'+new Date().toISOString().slice(0,10)+'.xlsx');
+}
+
+var STORE_NAMES={QAA1:'MBZ City',QAA6:'Khalifa City',QAA7:'Al Raha',QDC6:'Qusais',QDG5:'Business Bay',QDD3:'Yas Mall',QDG8:'DIFC',QHA5:'Sharjah',QDH5:'Arjan'};
+var RAW=null, CUR_STORE='';
+function storeOf(v){ return String(v||'').trim().toUpperCase().replace(/_SS$/,''); }
+function drawStore(stores){
+  var el=$('store'); if(!RAW) { el.style.display='none'; return; }
+  var code=CUR_STORE||(stores.length===1?stores[0]:'ALL STORES'), nm=STORE_NAMES[code]||(code==='ALL STORES'?stores.length+' stores in file':'');
+  var h='<div><div class="code">'+esc(code)+'</div>'+(nm?'<div class="nm">'+esc(nm)+'</div>':'')+'<div class="meta">'+esc(RAW.name)+'</div></div>';
+  if(stores.length>1){ h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;"><button class="schip'+(CUR_STORE?'':' on')+'" onclick="pickStore(\'\')">All</button>'+stores.map(function(s){return '<button class="schip'+(CUR_STORE===s?' on':'')+'" onclick="pickStore(\''+esc(s)+'\')">'+esc(s)+'</button>';}).join('')+'</div>'; }
+  el.innerHTML=h; el.style.display='';
+}
+function pickStore(s){ CUR_STORE=s; render(); }
+function render(){
+  var k=RAW.k, rows=RAW.rows, stores=RAW.stores;
+  if(CUR_STORE&&k.W) rows=rows.filter(function(r){return storeOf(r[k.W])===CUR_STORE;});
+  drawStore(stores);
+  iolBuild(rows,k.L,k.T,k.A,k.Q,k.N,RAW.name+(CUR_STORE?' · '+CUR_STORE:''));
+}
+wireDrop('d-inv','f-inv',function(files){
+  var f=files[0]; $('s-inv').textContent='Reading '+f.name+'…'; $('s-inv').style.color='#9aa5b1';
+  readFile(f,function(rows,err){
+    if(!rows){$('s-inv').textContent=err;$('s-inv').style.color='#b91c1c';return;}
+    var keys=Object.keys(rows[0]||{}), k={L:pick(keys,['locationid','location']),T:pick(keys,['toteid','tote','containerid']),A:pick(keys,['asin']),Q:pick(keys,['quantity','qty','onhandquantity','units']),N:pick(keys,['producttitle','title','itemname']),W:pick(keys,['warehouseid','warehouse','store','storeid','site','station','deliverystationcode','fc'])};
+    if(!k.A||(!k.L&&!k.T)){$('s-inv').textContent='Missing ASIN / LocationId column';$('s-inv').style.color='#b91c1c';return;}
+    var st={}; if(k.W) rows.forEach(function(r){var s=storeOf(r[k.W]); if(s) st[s]=1;});
+    var stores=Object.keys(st).sort();
+    RAW={name:f.name,rows:rows,k:k,stores:stores}; CUR_STORE=stores.length===1?stores[0]:'';
+    $('d-inv').classList.add('ok');$('s-inv').style.color='#166534';
+    $('s-inv').textContent='✓ '+f.name+' · '+rows.length.toLocaleString('en-US')+' rows'+(stores.length?' · '+stores.join(', '):'');
+    render();
+  });
+});
+</script>
+</body>
+</html>

@@ -206,7 +206,7 @@ wireDrop('d-inv','f-inv',function(files){
     rows.forEach(function(r){
       var tote='';
       if(kT&&r[kT]) tote=String(r[kT]).trim();
-      else if(kL){var loc=String(r[kL]||'');if(/tote/i.test(loc.split(':')[0])||/^ts/i.test(loc)) tote=loc.split(':').pop().trim();}
+      else if(kL){var loc=String(r[kL]||'');if((/tote/i.test(loc.split(':')[0])||/^ts/i.test(loc))&&!/scret|secret/i.test(loc)) tote=loc.split(':').pop().trim();}
       if(!tote||!r[kA]) return;
       out.push({tote:tote,asin:String(r[kA]).trim(),qty:kQ?num(r[kQ]):0,title:kN?r[kN]:''});
     });

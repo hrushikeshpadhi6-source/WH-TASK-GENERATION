@@ -2525,6 +2525,12 @@ window.feedbackAdminClear=async function(){
       <p>Match reversal totes in Real Time Inventory against the transshipment file → find ASINs &amp; totes not attached.</p>
       <span class="card-arrow">→</span>
     </div>
+    <div class="task-card" data-tool="biniol" data-tool-label="Bin IOL" style="--card-color:#1e3a8a" onclick="window.open('Bin IOL.html','_blank')">
+      <span class="card-icon" style="display:inline-block;animation:iconZoomSearch 2.5s ease-in-out infinite;">📦</span>
+      <h3>Bin IOL</h3>
+      <p>Upload Real Time Inventory → total live ASINs &amp; units, split into totes, DMG, TSCRET, freezer, chiller and other bins.</p>
+      <span class="card-arrow">→</span>
+    </div>
     <div class="task-card" data-tool="feedback" data-tool-label="Report &amp; Suggest" style="--card-color:#db2777" onclick="openTask('feedback')">
       <span class="card-icon" style="animation:reportBounce 1.8s ease-in-out infinite;display:inline-block;">💬</span>
       <h3>Report &amp; Suggest</h3>
@@ -2842,7 +2848,7 @@ window.feedbackAdminClear=async function(){
     <span class="task-header-icon">📍</span>
     <div>
       <h2>Audit by Location</h2>
-      <p>Upload your inventory file to filter by <b>prefix</b> (P-1-A, P-1-C...) and <b>bay</b> then generate 60 locations — or generate 90 across all zones without a filter.</p>
+      <p>Upload your inventory file to filter by <b>prefix</b> (P-1-A, P-1-K, HAZ-A, HAZ-K...) and <b>bay</b>, set how many locations you need (up to 120), then generate.</p>
     </div>
   </div>
   <div class="upload-zone" id="uz-audit-loc" onclick="triggerUpload('f-audit-loc')">
@@ -2871,6 +2877,10 @@ window.feedbackAdminClear=async function(){
     <div id="aloc-bay-wrap" style="display:none;">
       <div class="ctrl-label">Bay</div>
       <select class="select-field" id="aloc-bay" style="min-width:110px;"><option value="">All bays</option></select>
+    </div>
+    <div>
+      <div class="ctrl-label">No. of locations <span style="font-size:10px;color:var(--muted);font-weight:400;text-transform:none">(max 120)</span></div>
+      <input class="input-field" type="number" id="aloc-count" min="1" max="120" step="1" value="90" oninput="this.dataset.touched='1';alocBtnText()" style="width:110px;">
     </div>
     <div>
       <button id="audit-loc-gen-btn" class="btn btn-primary" onclick="generateAuditLoc()">⚡ Generate 90 Locations</button>
@@ -6181,6 +6191,9 @@ function generateConsolidation() {
 // -- Extract zone prefix + bay from a location string --
 function extractLocParts(loc) {
   const l = String(loc||'').toUpperCase().replace(/\s/g,'');
+  // any zone prefix: P-1-A, P-1-K ..., HAZ-A, HAZ-K ..., HRV-A ... (HRV / HAZ without a dash stay as HRV / HAZ)
+  const g = l.match(/(P-\d+-[A-Z]|HAZ-[A-Z]|HRV-[A-Z])/);
+  if (g) { const rest = l.slice(l.indexOf(g[1]) + g[1].length); const m = rest.match(/(\d{2,4})/); return { prefix: g[1], bay: m ? m[1] : '' }; }
   const pfxs = ['P-1-C','P-1-F','P-1-D','P-1-A','P-1-V','P-1-X','P-1-T','P-1-H','P-1-R','HRV','HAZ'];
   for (const pfx of pfxs) {
     const idx = l.indexOf(pfx);
@@ -6218,10 +6231,27 @@ function buildAuditLocFilters() {
   if (!prefixes.length) return;
   window._auditLocPfxMap = prefixBayMap;
   const psel = document.getElementById('aloc-prefix');
-  if (psel) psel.innerHTML = '<option value="">All zones (90)</option>' + prefixes.map(p => '<option value="'+p+'">'+p+'</option>').join('');
-  const btn = document.getElementById('audit-loc-gen-btn');
-  if (btn) btn.textContent = '⚡ Generate 90 Locations';
+  if (psel) psel.innerHTML = '<option value="">All zones</option>' + prefixes.map(p => { const c = Object.values(prefixBayMap[p]).reduce((s,a)=>s+a.length,0); return '<option value="'+p+'">'+p+' ('+c+')</option>'; }).join('');
+  alocAuto(90);
 }
+
+// number of locations to generate: default 60 for one prefix, 90 for all zones; 1 to 120
+function alocCount() {
+  const pfx = (document.getElementById('aloc-prefix')||{}).value || '';
+  const el = document.getElementById('aloc-count'); let n = el ? parseInt(el.value, 10) : NaN;
+  if (!n || n < 1) n = pfx ? 60 : 90; if (n > 120) n = 120;
+  if (el && String(n) !== el.value) el.value = n;
+  alocBtnText();
+  return n;
+}
+function alocBtnText() {
+  const el = document.getElementById('aloc-count'), btn = document.getElementById('audit-loc-gen-btn');
+  let n = el ? parseInt(el.value, 10) : 0; if (n > 120) n = 120;
+  if (btn) btn.textContent = '⚡ Generate ' + (n > 0 ? n : '') + ' Locations';
+}
+function alocAuto(def) { const el = document.getElementById('aloc-count'); if (el && !el.dataset.touched) el.value = def; alocBtnText(); }
+// zone for the audit sheet: same as detectZone, plus P-1-K
+function alocZone(loc) { const z = detectZone(loc); if (z !== 'Other') return z; return /P-1-K/i.test(String(loc||'')) ? 'K-Bin' : z; }
 
 function onAuditLocPrefixChange() {
   const pfx = (document.getElementById('aloc-prefix')||{}).value || '';
@@ -6230,14 +6260,14 @@ function onAuditLocPrefixChange() {
   const btn = document.getElementById('audit-loc-gen-btn');
   if (!pfx) {
     if (bayWrap) bayWrap.style.display = 'none';
-    if (btn) btn.textContent = '⚡ Generate 90 Locations';
+    alocAuto(90);
     return;
   }
   const bayData = (window._auditLocPfxMap && window._auditLocPfxMap[pfx]) || {};
   const bays = Object.keys(bayData).sort();
   if (baysel) baysel.innerHTML = '<option value="">All bays (' + Object.values(bayData).reduce((s,a)=>s+a.length,0) + ')</option>' + bays.map(b => '<option value="'+b+'">Bay '+b+' ('+bayData[b].length+')</option>').join('');
   if (bayWrap && bays.length) bayWrap.style.display = 'block';
-  if (btn) btn.textContent = '⚡ Generate 60 Locations';
+  alocAuto(60);
 }
 
 function generateAuditLoc() {
@@ -6253,6 +6283,7 @@ function generateAuditLoc() {
     const hasPfxData = !!(window._auditLocPfxMap && selPfx && window._auditLocPfxMap[selPfx]);
     const useFilter = hasPfxData || !!(selPfx && d.length && locKey);
     let locations = [];
+    const N = alocCount();
 
     if (useFilter) {
       // Filtered mode — 60 locations from selected prefix (+ optional bay)
@@ -6261,14 +6292,14 @@ function generateAuditLoc() {
       let pool = [];
       if (selBay) {
         const bayPool = bayData[selBay] || [];
-        if (bayPool.length >= 60) {
+        if (bayPool.length >= N) {
           pool = bayPool;
         } else {
-          // Bay has fewer than 60 — expand to full prefix (all bays) to reach 60
+          // Bay has fewer than N — expand to full prefix (all bays) to reach N
           const fullPool = Object.values(bayData).reduce((a, locs) => a.concat(locs), []);
           const rest = fullPool.filter(l => !bayPool.includes(l));
-          pool = [...bayPool, ...pickRandUnique(rest, Math.min(60 - bayPool.length, rest.length))];
-          if (pool.length < 60 && bayPool.length) {
+          pool = [...bayPool, ...pickRandUnique(rest, Math.min(N - bayPool.length, rest.length))];
+          if (bayPool.length) {
             showToast('Bay ' + selBay + ' only has ' + bayPool.length + ' locations — expanded to prefix ' + selPfx);
           }
         }
@@ -6276,24 +6307,20 @@ function generateAuditLoc() {
         Object.values(bayData).forEach(locs => { pool = pool.concat(locs); });
       }
       if (!pool.length) { showLoading('audit-loc',false); showToast('No locations found for this filter — try a different selection'); return; }
-      // Always produce exactly 60 — cycle through pool if needed
-      const pickExact = (arr, n) => {
-        if (!arr.length) return [];
-        const out = [];
-        while (out.length < n) {
-          const sh = arr.slice().sort(() => Math.random()-0.5);
-          out.push(...sh);
-        }
-        return out.slice(0, n);
-      };
-      pickExact(pool, 60).forEach(loc => locations.push({zone: detectZone(loc), loc}));
+      // N unique locations (no repeats); if the filter has fewer, take all of them
+      if (pool.length < N) showToast('Only ' + pool.length + ' locations in ' + selPfx + (selBay ? ' bay ' + selBay : '') + ', all included');
+      pickRandUnique(pool, N).forEach(loc => locations.push({zone: alocZone(loc), loc}));
       locations = locations.sort(() => Math.random()-0.5);
     } else {
       // Original mode — 90 locations across all zones
-      const targets = {
-        Freezer:15, Chiller:15, Hazmat:10, Ambient:28, HRV:10,
-        HeavyDuty:4, 'V-Bin':3, 'X-Bin':2, 'H-Bin':2, 'R-Bin':2, 'T-Bin':1
+      // zone mix for 90, scaled to the number asked for
+      const base = {
+        Freezer:15, Chiller:15, Hazmat:10, Ambient:25, HRV:10,
+        HeavyDuty:4, 'K-Bin':3, 'V-Bin':3, 'X-Bin':2, 'H-Bin':2, 'R-Bin':2, 'T-Bin':1
       };
+      const targets = {}; let tsum = 0;
+      Object.entries(base).forEach(([z, n]) => { targets[z] = Math.round(n * N / 90); tsum += targets[z]; });
+      targets.Ambient = Math.max(0, targets.Ambient + (N - tsum));
       if (d.length && locKey) {
         const zoneLocs = {};
         const seen = new Set();
@@ -6301,7 +6328,7 @@ function generateAuditLoc() {
           const loc = String(row[locKey]||'').trim();
           if (!loc || seen.has(loc)) return;
           seen.add(loc);
-          const zone = detectZone(loc);
+          const zone = alocZone(loc);
           if (!zoneLocs[zone]) zoneLocs[zone] = [];
           zoneLocs[zone].push(loc);
         });
@@ -6309,7 +6336,13 @@ function generateAuditLoc() {
           const avail = zoneLocs[zone] || [];
           if (avail.length) pickRandUnique(avail, n).forEach(loc => locations.push({zone, loc}));
         });
-        locations = locations.sort(() => Math.random()-0.5).slice(0, 90);
+        // a zone short of locations: top up from the other zones so the total reaches N
+        if (locations.length < N) {
+          const used = new Set(locations.map(x => x.loc));
+          const left = [].concat(...Object.entries(zoneLocs).filter(([z]) => z !== 'Other').map(([z, a]) => a.filter(l => !used.has(l)).map(l => ({zone: z, loc: l}))));
+          pickRandUnique(left, N - locations.length).forEach(x => locations.push(x));
+        }
+        locations = locations.sort(() => Math.random()-0.5).slice(0, N);
       }
     }
 
@@ -6323,6 +6356,7 @@ function generateAuditLoc() {
         {zone:'H-Bin',pfx:'P-1-H',n:2},{zone:'R-Bin',pfx:'P-1-R',n:1}
       ];
       fb.forEach(({zone,pfx,n}) => {
+        n = Math.round(n * N / 70);
         for (let i=0;i<n;i++) {
           const r=String(100+Math.floor(Math.random()*30)).padStart(3,'0');
           const col=String.fromCharCode(65+Math.floor(Math.random()*6));
@@ -6352,6 +6386,7 @@ function renderAuditLocResults(locations) {
     'T-Bin':     '#db2777',
     'H-Bin':     '#0f766e',
     'R-Bin':     '#9333ea',
+    'K-Bin':     '#0d9488',
     'Hazmat':    '#dc2626',
     'HRV':       '#7c3aed',
     'Other':     '#888888'
@@ -6367,6 +6402,7 @@ function renderAuditLocResults(locations) {
     'T-Bin':     'rgba(219,39,119,0.12)',
     'H-Bin':     'rgba(15,118,110,0.12)',
     'R-Bin':     'rgba(147,51,234,0.12)',
+    'K-Bin':     'rgba(13,148,136,0.12)',
     'Hazmat':    'rgba(220,38,38,0.12)',
     'HRV':       'rgba(124,58,237,0.12)',
     'Other':     'rgba(136,136,136,0.12)'
@@ -16565,7 +16601,7 @@ var MAINT_TOOLS = [
   ['locid','Location ID Maker'],['lateslam','Late Slam Calculator'],['voc','VOC Analysis'],['voc-rca','VOC RCA Builder'],['wh-loss-rca','WH Loss & Concession RCA'],['freezer-draw','Freezer Lucky Draw'],
   ['throughput','Throughput per Picking Hour'],['store-metrics','Store Metrics'],['raw-data','Raw Data Maker (whole tool)'],['raw-data-maker','Raw Data Maker · Daily'],['weekly-metrics','Raw Data Maker · Weekly'],['barometer-raw','Raw Data Maker · Barometer'],
   ['inventory-category','Inventory Category Analysis'],['manpower','Manpower Allocation Engine'],
-  ['expiry-manager','Expiry Manager'],['smart-stow','Smart Stowing'],['ib-forecast','Forecast vs Actual Analysis'],['deliverynote','Reverse Transshipment'],['totecheck','Tote vs Transshipment'],
+  ['expiry-manager','Expiry Manager'],['smart-stow','Smart Stowing'],['ib-forecast','Forecast vs Actual Analysis'],['deliverynote','Reverse Transshipment'],['totecheck','Tote vs Transshipment'],['biniol','Bin IOL'],
   ['fast-moving','Fast Moving ASIN'],['inv-audit','Inventory Audit'],['top-performer','Top Performer'],
   ['barometer','Barometer'],['probable-lateslam','Probable Lateslam Checker'],
   ['feedback','Report & Suggest'],['contact','Support Desk']
@@ -23847,6 +23883,8 @@ window.TODAYFC=(function(){
      a:'Reverse Transshipment:\n1. Upload the tote file.\n2. Everything is auto-filled.\n3. Export the Delivery Note and Gate Pass together (Dark Store → FC / RDC).'},
     {id:'totecheck',label:'Tote vs Transshipment',k:['tote vs','not attached','forgot','attach tote','missing tote','tote check','transferTote','reversal tote'],
      a:'Tote vs Transshipment Checker:\n1. Open the Tote vs Transshipment card.\n2. Step 1 — upload the Real Time Inventory (TransferTote locations are used), or switch to Paste and enter tote IDs / ASINs.\n3. Step 2 — upload the transshipment export (TOTE_ID, ASIN, QUANTITY).\n4. Click Fetch & Match.\n\nYou see totes not attached to any transshipment, ASINs missing from a tote, and qty mismatches. Export Excel for the full list.'},
+    {id:'biniol',label:'Bin IOL',k:['bin iol','iol','live inventory','dmg bin','tscret','units in totes','inventory by location'],
+     a:'Bin IOL:\n1. Open the Bin IOL card.\n2. Upload the Real Time Inventory file.\n\nYou see the store name, total live ASINs and units, and the split into totes, DMG bins, TSCRET bins, freezer, chiller and other bins. Click a row for its ASINs, or Export Bin IOL for Excel.'},
     {id:'upload',label:'File upload problems',k:['upload','file not','not loading','format','csv','column','error','wrong file'],
      a:'If a file won\'t upload:\n• Use .xlsx, .xls or .csv.\n• Check the column names match what the tool shows on the upload box.\n• Remove extra header rows above the column titles.\n• Close the file in Excel before uploading.\n• Still stuck? Hard-refresh with Ctrl + Shift + R and try again.'},
     {id:'refresh',label:'Page not updating',k:['refresh','not updating','old version','cache','blank','stuck','slow loading'],
