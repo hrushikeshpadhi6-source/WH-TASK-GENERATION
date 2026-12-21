@@ -112,9 +112,13 @@ td[contenteditable="true"]:focus{outline:2px solid #4361ee;outline-offset:-2px;b
   </div>
 
   <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px;background:#fff;border:1px solid #d7dee6;border-radius:14px;padding:14px 18px;">
-    <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.06em;">FROM WEEK
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.06em;">VIEW
+      <select id="mode" style="padding:8px 10px;border:1px solid #cfd6de;border-radius:8px;font-size:13px;font-weight:700;background:#fff;min-width:150px;"><option value="weekly">Weekly metrics</option><option value="dbr">DBR (day wise + WTD)</option></select></label>
+    <label id="l-store" style="display:none;flex-direction:column;gap:4px;font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.06em;">STORE
+      <select id="dbrStore" style="padding:8px 10px;border:1px solid #cfd6de;border-radius:8px;font-size:13px;font-weight:700;background:#fff;min-width:150px;"><option value="">All stores</option></select></label>
+    <label id="l-from" style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.06em;">FROM WEEK
       <select id="wFrom" disabled style="padding:8px 10px;border:1px solid #cfd6de;border-radius:8px;font-size:13px;font-weight:700;background:#fff;min-width:120px;"></select></label>
-    <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.06em;">TO WEEK
+    <label id="l-to" style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;color:#5d6b7a;letter-spacing:.06em;"><span id="t-to">TO WEEK</span>
       <select id="wTo" disabled style="padding:8px 10px;border:1px solid #cfd6de;border-radius:8px;font-size:13px;font-weight:700;background:#fff;min-width:120px;"></select></label>
     <label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#11161c;padding-bottom:9px;cursor:pointer;"><input type="checkbox" id="optHead" checked style="width:16px;height:16px;accent-color:#1a1830;"/> Store &amp; week header rows</label>
     <label style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#11161c;padding-bottom:9px;cursor:pointer;"><input type="checkbox" id="optLabels" checked style="width:16px;height:16px;accent-color:#1a1830;"/> Sr No · Category · Metric · Goal columns</label>
@@ -244,11 +248,32 @@ function loadSheet(){
     SM=d.rows.map(function(r){ var o={r:r,s:rStore(r),w:rWeek(r),y:rYear(r)}; if(o.s==='QDG5_SS') o.s='QDG5'; return o; }).filter(function(o){ return o.s&&o.w&&o.y; });
     $('smStatus').style.background='#1a1830';
     $('smStatus').textContent='✅ Store Metric · '+SM.length.toLocaleString()+' rows';
-    fillWeeks(); render();
+    fillWeeks(); render(); fcCloud();
   });
   jsonp('networkLoss',function(d){ NL=(d&&Array.isArray(d.rows))?d.rows:[]; render(); });
 }
 $('b-reload').onclick=loadSheet;
+// Forecast Library (Firebase, uploaded in DMS > Forecast vs Actual): fills IB / OB forecast when no file is uploaded here
+function fcBase(s){ s=String(s||'').toUpperCase().trim(); var m=s.match(/Q[A-Z]{2}\d/); return m?m[0]:s.replace(/_SS$/,''); }
+function fcCloud(){
+  var from=ymd(new Date(Date.now()-200*864e5)), lsGet=function(k){ try{ return JSON.parse(localStorage.getItem(k)||'{}')||{}; }catch(e){ return {}; } };
+  function take(obm,ibm,src){
+    var ob={}, ib={};
+    Object.keys(obm||{}).forEach(function(d){ var u=(obm[d]||{}).unitsTotal||(obm[d]||{}).units||{}; Object.keys(u).forEach(function(s){ var v=u[s]; if(typeof v==='object'&&v){ v=Object.keys(v).reduce(function(a,k){ return a+(+v[k]||0); },0); } var b=fcBase(s); if(!STORE_LABEL[b]) return; (ob[d]=ob[d]||{})[b]=((ob[d]||{})[b]||0)+(+v||0); }); });
+    Object.keys(ibm||{}).forEach(function(d){ var x=(ibm[d]||{}).data||{}; Object.keys(x).forEach(function(s){ var nodes=x[s], t=0; if(typeof nodes==='object'&&nodes){ Object.keys(nodes).forEach(function(k){ if(!/total/i.test(k)) t+=(+nodes[k]||0); }); } else t=+nodes||0; var b=fcBase(s); if(!STORE_LABEL[b]) return; (ib[d]=ib[d]||{})[b]=((ib[d]||{})[b]||0)+t; }); });
+    var used=[];
+    if(!Object.keys(OBF).length&&Object.keys(ob).length){ OBF=ob; setStatus('ob',true,'✓ From Forecast Library ('+src+') · '+Object.keys(ob).length+' days'); used.push('OB'); }
+    if(!Object.keys(IBF).length&&Object.keys(ib).length){ IBF=ib; setStatus('ib',true,'✓ From Forecast Library ('+src+') · '+Object.keys(ib).length+' days'); used.push('IB'); }
+    if(used.length){ fillWeeks(); render(); }
+  }
+  try{
+    if(localStorage.getItem('dms_test_mode')==='1'){ take(lsGet('fclib_forecast_ob'),lsGet('fclib_forecast_ib'),'test mode'); return; }
+    if(!window.firebase||!firebase.apps||!firebase.apps.length) return;
+    var db=firebase.firestore(), obm=null, ibm=null, left=2, done=function(){ if(--left===0) take(obm,ibm,'Firebase'); };
+    db.collection('forecast_ob').where('date','>=',from).get().then(function(q){ obm={}; q.forEach(function(doc){ obm[doc.id]=doc.data(); }); done(); }).catch(function(){ done(); });
+    db.collection('forecast_ib').where('date','>=',from).get().then(function(q){ ibm={}; q.forEach(function(doc){ ibm[doc.id]=doc.data(); }); done(); }).catch(function(){ done(); });
+  }catch(e){}
+}
 
 // ── Forecast parsers ────────────────────────────────
 // IB: sheet with "Store | Source | Cat" header + serial-date row above; sums the "TOTAL IB" row (or all source rows if no total)
@@ -358,7 +383,20 @@ $('f-ib').onchange=function(){ loadFc(this,'ib'); };
 $('f-ob').onchange=function(){ loadFc(this,'ob'); };
 
 // ── weeks ───────────────────────────────────────────
-function allWeeks(){ var m={}; SM.forEach(function(o){ m[wkKey(o.y,o.w)]=1; }); return Object.keys(m).sort(); }
+function allWeeks(){ var m={}; SM.forEach(function(o){ m[wkKey(o.y,o.w)]=1; });
+  if(MODE==='dbr') [IBF,OBF].forEach(function(F){ Object.keys(F).forEach(function(d){ m[wkKey(+d.slice(0,4),weekNo(d))]=1; }); });
+  return Object.keys(m).sort(); }
+var MODE='weekly'; try{ MODE=localStorage.getItem('wmb_mode')==='dbr'?'dbr':'weekly'; }catch(e){}
+// Sunday of week w (week 1 = the week with 1 Jan, Sunday to Saturday)
+function weekDays(key){ var y=+key.split('-')[0], w=+key.split('-')[1], j=new Date(y,0,1), st=new Date(y,0,1-j.getDay()+(w-1)*7), out=[];
+  for(var i=0;i<7;i++){ var d=new Date(st.getFullYear(),st.getMonth(),st.getDate()+i); out.push(ymd(d)); } return out; }
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function dayLabel(d){ return (+d.slice(8,10))+'-'+MON[+d.slice(5,7)-1]; }
+function applyMode(){
+  $('mode').value=MODE; var dbr=MODE==='dbr';
+  $('l-from').style.display=dbr?'none':'flex'; $('l-store').style.display=dbr?'flex':'none'; $('t-to').textContent=dbr?'WEEK':'TO WEEK';
+  fillWeeks();
+}
 function fillWeeks(){
   var ws=allWeeks(); if(!ws.length) return;
   var opts=ws.slice().reverse().map(function(k){ return '<option value="'+k+'">'+wkLabel(k)+' '+k.split('-')[0]+'</option>'; }).join('');
@@ -369,6 +407,8 @@ function fillWeeks(){
 }
 $('wFrom').onchange=function(){ if($('wFrom').value>$('wTo').value) $('wTo').value=$('wFrom').value; render(); };
 $('wTo').onchange=function(){ if($('wTo').value<$('wFrom').value) $('wFrom').value=$('wTo').value; render(); };
+$('mode').onchange=function(){ MODE=this.value; try{ localStorage.setItem('wmb_mode',MODE); }catch(e){} applyMode(); render(); };
+$('dbrStore').onchange=function(){ try{ localStorage.setItem('wmb_dbr_store',this.value); }catch(e){} render(); };
 
 // ── compute one store × week ───────────────────────
 function fcSum(F,store,key){ var y=+key.split('-')[0], w=+key.split('-')[1], tot=0, has=false;
@@ -401,6 +441,24 @@ function compute(store,key){
   Object.assign(v,utrWeek(store,key,rs));
   return v;
 }
+// one store, one day (DBR)
+function computeDay(store,d){
+  var rs=SM.filter(function(o){ return o.s===store&&rDate(o.r)===d; }).map(function(o){ return o.r; });
+  var S=function(names){ return rs.reduce(function(a,r){ return a+n(g(r,names)); },0); };
+  var v={}; v.ibf=IBF[d]&&IBF[d][store]!=null?IBF[d][store]:null; v.obf=OBF[d]&&OBF[d][store]!=null?OBF[d][store]:null;
+  var ud=((UTR[store]||{})[wkKey(+d.slice(0,4),weekNo(d))]||{})[d]; if(ud) UTR_F.forEach(function(f){ if(ud[f]!=null&&isFinite(ud[f])) v['utr_'+f]=ud[f]; });
+  if(!rs.length){ v._empty=true; return v; }
+  v.iba=S(['TOTAL INBOUND']); v.oba=S(['OUTBOUND UNITS']); v.ord=S(['ORDERS']);
+  v.ibacc=v.ibf?(v.iba-v.ibf)/v.ibf*100:null; v.obacc=v.obf?(v.oba-v.obf)/v.obf*100:null;
+  v.upo=v.ord?v.oba/v.ord:null;
+  v.ls=S(['LATE SLAM V.2','LATE SLAM V2']); v.lsp=v.ord?v.ls/v.ord*100:null;
+  v.skip=S(['Skip','SKIP']); v.short=S(['Short','SHORT']);
+  v.skipd=v.oba?v.skip/v.oba*1e6:null; v.shortd=v.oba?v.short/v.oba*1e6:null;
+  v.expq=S(['EXPIRED QTY']); v.shrink=S(['SHIRNK QTY','SHRINK QTY']);
+  v.ibtph=avg(rs.map(function(r){ return n(g(r,['IB TPH'])); })); v.obtph=avg(rs.map(function(r){ return n(g(r,['OB TPH'])); }));
+  v.sla=avg(rs.map(function(r){ return pctv(g(r,['AVG SLA'])); }));
+  return v;
+}
 var UTR_F=['drop','assign','accept','pick','pack','stage','total'];
 function utrWeek(store,key,rs){
   var days=(UTR[store]||{})[key]; var out={}; if(!days) return out;
@@ -423,6 +481,7 @@ function fmt(v,f){
 
 // ── build view model ────────────────────────────────
 function build(){
+  if(MODE==='dbr') return buildDbr();
   var ws=allWeeks().filter(function(k){ return k>=$('wFrom').value&&k<=$('wTo').value; });
   var present={}; SM.forEach(function(o){ if(ws.indexOf(wkKey(o.y,o.w))>-1) present[o.s]=1; });
   [IBF,OBF].forEach(function(F){ Object.keys(F).forEach(function(d){ var k=wkKey(+d.slice(0,4),weekNo(d)); if(ws.indexOf(k)>-1) Object.keys(F[d]).forEach(function(s){ if(STORE_LABEL[s]) present[s]=1; }); }); });
@@ -435,7 +494,29 @@ function build(){
       var val=c.v[m.key]; return {t:fmt(val,m.f),val:val,col:m.col?m.col(val,c.v):null};
     })};
   });
-  return {stores:stores,weeks:ws,cols:cols,rows:rows};
+  cols.forEach(function(c){ c.lab=wkLabel(c.k); });
+  return {stores:stores,weeks:ws,cols:cols,rows:rows,per:ws.length};
+}
+function rowsFor(cols){
+  return METRICS.map(function(m){
+    if(m.blank) return {m:m,cells:cols.map(function(){ return {t:''}; })};
+    return {m:m,cells:cols.map(function(c){
+      if(m.m&&!(m.key&&c.v[m.key]!=null)){ var mk=c.s+'|'+c.k+'|'+m.sr, t=MAN[mk]!=null?MAN[mk]:'-', nv=parseFloat(String(t).replace(/,/g,'')); return {t:t,man:mk,col:m.col&&isFinite(nv)?m.col(nv,c.v):null}; }
+      var val=c.v[m.key]; return {t:fmt(val,m.f),val:val,col:m.col?m.col(val,c.v):null};
+    })};
+  });
+}
+// DBR: one week, 7 days (Sun to Sat) + WTD, per store
+function buildDbr(){
+  var key=$('wTo').value, days=weekDays(key), present={};
+  SM.forEach(function(o){ if(wkKey(o.y,o.w)===key) present[o.s]=1; });
+  [IBF,OBF].forEach(function(F){ days.forEach(function(d){ Object.keys(F[d]||{}).forEach(function(s){ if(STORE_LABEL[s]) present[s]=1; }); }); });
+  var all=STORE_ORDER.filter(function(s){ return present[s]; }).concat(Object.keys(present).filter(function(s){ return STORE_ORDER.indexOf(s)<0; }).sort());
+  var sel=$('dbrStore'), keep=sel.value; sel.innerHTML='<option value="">All stores</option>'+all.map(function(s){ return '<option value="'+s+'">'+(STORE_LABEL[s]||s)+'</option>'; }).join('');
+  if(!keep){ try{ keep=localStorage.getItem('wmb_dbr_store')||''; }catch(e){} } sel.value=all.indexOf(keep)>-1?keep:'';
+  var stores=sel.value?[sel.value]:all, cols=[];
+  stores.forEach(function(s){ days.forEach(function(d){ cols.push({s:s,k:d,lab:dayLabel(d),v:computeDay(s,d)}); }); cols.push({s:s,k:key,lab:'WTD',v:compute(s,key)}); });
+  return {stores:stores,weeks:[key],cols:cols,rows:rowsFor(cols),per:8,dbr:true};
 }
 
 // ── render ─────────────────────────────────────────
@@ -443,12 +524,12 @@ var TH='padding:8px 10px;font-size:12px;font-weight:800;border:1px solid #cbd5e1
 var TD='padding:6px 10px;font-size:12.5px;border:1px solid #d7dee6;text-align:center;white-space:nowrap;';
 function opts(forCopy){ return forCopy?{head:$('optHead').checked,labels:$('optLabels').checked}:{head:true,labels:true}; }
 function htmlTable(V,forCopy){
-  var nw=V.weeks.length, O=opts(forCopy);
+  var nw=V.per||V.weeks.length, O=opts(forCopy);
   var h='<table style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;'+(forCopy?'':'min-width:100%;')+'">';
   if(O.head){
     h+='<tr>'+(O.labels?['Sr No','Metric Category','Metric (Units)','Goal'].map(function(x){ return '<th rowspan="2" style="'+TH+'background:#1a1830;color:#ffffff;text-align:left;">'+x+'</th>'; }).join(''):'')+
-      V.stores.map(function(s){ return '<th colspan="'+nw+'" style="'+TH+'background:#1a1830;color:#ffd600;text-align:center;">'+(STORE_LABEL[s]||s)+'</th>'; }).join('')+'</tr>';
-    h+='<tr>'+V.cols.map(function(c){ return '<th style="'+TH+'background:#2d2b5e;color:#ffffff;text-align:center;">'+wkLabel(c.k)+'</th>'; }).join('')+'</tr>';
+      V.stores.map(function(s){ return '<th colspan="'+nw+'" style="'+TH+'background:#1a1830;color:#ffd600;text-align:center;">'+(STORE_LABEL[s]||s)+(V.dbr?' · DBR '+wkLabel(V.weeks[0]):'')+'</th>'; }).join('')+'</tr>';
+    h+='<tr>'+V.cols.map(function(c){ return '<th style="'+TH+'background:'+(c.lab==='WTD'?'#1a1830;color:#ffd600':'#2d2b5e;color:#ffffff')+';text-align:center;">'+(c.lab||wkLabel(c.k))+'</th>'; }).join('')+'</tr>';
   }
   var cat='';
   V.rows.forEach(function(r){
@@ -486,7 +567,7 @@ function render(){
   if(!SM.length){ $('out').innerHTML=''; return; }
   VIEW=build();
   ['b-copy','b-csv','b-xl'].forEach(function(id){ $(id).disabled=!VIEW.cols.length; $(id).style.opacity=VIEW.cols.length?1:.5; });
-  if(!VIEW.cols.length){ $('out').innerHTML='<div style="background:#fff;border:1px solid #d7dee6;border-radius:14px;padding:40px;text-align:center;color:#5d6b7a;">No data for this week range.</div>'; return; }
+  if(!VIEW.cols.length){ $('out').innerHTML='<div style="background:#fff;border:1px solid #d7dee6;border-radius:14px;padding:40px;text-align:center;color:#5d6b7a;">No data for this week'+(MODE==='dbr'?'':' range')+'.</div>'; return; }
   $('out').innerHTML='<div style="background:#fff;border:1px solid #d7dee6;border-radius:14px;overflow:auto;max-height:78vh;">'+htmlTable(VIEW,false)+'</div>';
 }
 $('out').addEventListener('blur',function(e){
@@ -499,13 +580,13 @@ $('out').addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target.ge
 function aoa(V){
   var O=opts(true), L=O.labels?4:0;
   var r1=O.labels?['Sr No','Metric Category','Metric (Units)','Goal']:[], r2=O.labels?['','','','']:[];
-  V.stores.forEach(function(s){ V.weeks.forEach(function(k,i){ r1.push(i?'':(STORE_LABEL[s]||s)); r2.push(wkLabel(k)); }); });
+  var per=V.per||V.weeks.length; V.cols.forEach(function(c,i){ r1.push(i%per?'':(STORE_LABEL[c.s]||c.s)+(V.dbr?' · DBR '+wkLabel(V.weeks[0]):'')); r2.push(c.lab||wkLabel(c.k)); });
   var out=O.head?[r1,r2]:[];
   V.rows.forEach(function(r){ var m=r.m; out.push((O.labels?[m.blank?'':m.sr, m.cat||'', m.name||'', m.goal||'']:[]).concat(r.cells.map(function(c){ return m.blank?'':c.t; }))); });
   out._L=L; out._H=O.head?2:0;
   return out;
 }
-function fname(ext){ var V=VIEW, a=wkLabel(V.weeks[0]), b=wkLabel(V.weeks[V.weeks.length-1]); return 'Weekly_Metrics_'+(a===b?a:a+'-'+b)+'_'+V.weeks[0].split('-')[0]+'.'+ext; }
+function fname(ext){ var V=VIEW, a=wkLabel(V.weeks[0]), b=wkLabel(V.weeks[V.weeks.length-1]); if(V.dbr) return 'DBR_'+a+(V.stores.length===1?'_'+V.stores[0]:'')+'_'+V.weeks[0].split('-')[0]+'.'+ext; return 'Weekly_Metrics_'+(a===b?a:a+'-'+b)+'_'+V.weeks[0].split('-')[0]+'.'+ext; }
 $('b-csv').onclick=function(){
   if(!VIEW) return; var q=function(s){ s=String(s); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
   var t=aoa(VIEW).map(function(r){ return r.map(q).join(','); }).join('\n');
@@ -524,7 +605,7 @@ $('b-copy').onclick=function(){
 $('b-xl').onclick=function(){
   if(!VIEW) return;
   waitX(function(){
-    var V=VIEW, data=aoa(V), L=data._L, HR=data._H, ws=XLSX.utils.aoa_to_sheet(data), nw=V.weeks.length;
+    var V=VIEW, data=aoa(V), L=data._L, HR=data._H, ws=XLSX.utils.aoa_to_sheet(data), nw=V.per||V.weeks.length;
     var hx=function(c){ return c.replace('#','').toUpperCase(); };
     var bd={top:{style:'thin',color:{rgb:'CBD5E1'}},bottom:{style:'thin',color:{rgb:'CBD5E1'}},left:{style:'thin',color:{rgb:'CBD5E1'}},right:{style:'thin',color:{rgb:'CBD5E1'}}};
     function st(r,c,s){ var a=XLSX.utils.encode_cell({r:r,c:c}); if(!ws[a]) ws[a]={t:'s',v:''}; ws[a].s=s; }
@@ -545,13 +626,13 @@ $('b-xl').onclick=function(){
     });
     ws['!cols']=(L?[{wch:7},{wch:22},{wch:46},{wch:26}]:[]).concat(V.cols.map(function(){ return {wch:11}; }));
     if(HR||L) ws['!freeze']={xSplit:L,ySplit:HR};
-    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Weekly Metrics Data'); XLSX.writeFile(wb,fname('xlsx'));
+    var wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,V.dbr?'DBR '+wkLabel(V.weeks[0]):'Weekly Metrics Data'); XLSX.writeFile(wb,fname('xlsx'));
     toast('Excel downloaded with colours');
   });
 };
 
 ['optHead','optLabels'].forEach(function(id){ try{ var v=localStorage.getItem('wmb_'+id); if(v!=null) $(id).checked=v==='1'; }catch(e){} $(id).addEventListener('change',function(){ try{ localStorage.setItem('wmb_'+id,this.checked?'1':'0'); }catch(e){} }); });
-loadSheet(); renderMsg();
+applyMode(); loadSheet(); renderMsg();
 </script>
 </body>
 </html>

@@ -187,6 +187,7 @@ const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 
 const SOURCES=[
   {k:"stow",n:"Daily inbound stow",m:"TOTAL INBOUND · VENDOR · TRANSS"},
+  {k:"ibd",n:"Daily inbounds (received)",m:"Direct → VENDOR · Trans → TRANSS, used when no stow file",opt:1},
   {k:"exp",n:"Daily expiry awareness",m:"EXP-DATE SYNC · EXP-DONATED"},
   {k:"vt",n:"Vendor & Trans-ship",m:"vendor_return → EXP-DESTROYED · trans_return → REVERSAL TS"},
   {k:"ord",n:"Daily order and unit",m:"ORDERS · OUTBOUND UNITS · AVG UPO"},
@@ -256,6 +257,7 @@ function detect(rows){
   if(has("ib tph")||has("ob tph")) return "prod";
   if(has("late slam#")) return "lsgo";
   if(has("vendor stow")) return "stow";
+  if(has("received qty")&&has("inbound")) return "ibd";
   if(has("outbound orders")) return "ord";
   if(has("late orders v2")) return "ls";
   if(has("skips")) return "sk";
@@ -310,6 +312,9 @@ function build(){
   const pctv=x=>x==null?null:(x>1.0001?x/100:x);
 
   each("stow",(r,d,s)=>{add(d,s,"ven",v(r,/vendor stow/i));add(d,s,"trs",v(r,/transship stow/i));add(d,s,"tin",v(r,/total stowed/i));});
+  // no stow file: Daily Inbounds received qty (Direct = vendor, Trans = trans-ship), total = both
+  if(!FILES.stow) each("ibd",(r,d,s)=>{ const q=v(r,/received qty/i); if(q==null) return; const t=String(r[H(r,/^inbound$/i)]||"");
+    if(/direct|vendor/i.test(t)) add(d,s,"ven",q); else add(d,s,"trs",q); add(d,s,"tin",q); });
   each("exp",(r,d,s)=>{const p=String(r[H(r,/^process$/i)]||""), q=v(r,/qty/i);
     if(/datesync/i.test(p)) add(d,s,"sync",q); else if(/donat/i.test(p)) add(d,s,"don",q); else if(/destroy/i.test(p)) add(d,s,"destA",q);});
   each("vt",(r,d,s)=>{const t=String(r[H(r,/^type$/i)]||""), q=v(r,/qty/i);
