@@ -258,7 +258,11 @@ function bmApply(data){
   var bmVer=parseInt(String(data.codeVersion||'').replace(/\D/g,''),10)||0;
   bmRows = (data.rows||[]).map(function(r){ r=Object.assign({},r); if(bmVer<5) ['lsv2','pqa','safety'].forEach(function(k){ var v=r[k]; if(v!=null&&isFinite(v)&&v>0&&v<=1) r[k]=v*100; }); return r; });
   var sel=document.getElementById('bm-month');
-  var periods=(data.periods||[]).slice().sort();
+  // in date order (month names / week numbers), so the latest period is picked by default
+  var pkey=function(p){ var m=String(p).match(/^([A-Za-z]+)\s+(\d{4})$/), w=String(p).match(/week\s*(\d+)/i);
+    if(m){ var mi=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[1].slice(0,3).toLowerCase()); return +m[2]*100+mi; }
+    return w?+w[1]:0; };
+  var periods=(data.periods||[]).slice().sort(function(a,b){ return pkey(a)-pkey(b); });
   if(!periods.length){
     document.getElementById('bm-wrap').innerHTML='<div style="padding:40px;text-align:center;color:#8b93a3;font-size:13px;">No rows found in the Barometer '+(bmKind==='week'?'Weekly':'MTD')+' tab yet.</div>';
     sel.innerHTML='';
@@ -289,6 +293,7 @@ function bmPeriodDays(period){
 }
 // What a store needs per day for the rest of the period to finish at the full-marks target (each day counts the same)
 function bmNeed(key,cur,P){
+  if(key==='conc'||key==='whd'||key==='whl') return '';   // no hover for Concessions, WHD, WHL
   var T=FULL_T[key]; if(!T||!P) return '';
   var lt=T.dir==='lt', ok=lt?cur<T.t:(T.dir==='gt'?cur>T.t:cur>=T.t); if(ok) return '';
   var meta=metricMeta.filter(function(m){ return m.key===key; })[0], u=meta.unit, dp=(u==='%'?2:(key==='ibTph'||key==='tput'?0:0));
@@ -301,6 +306,32 @@ function bmNeed(key,cur,P){
   if(u==='%'&&need>100) return head+'NOT POSSIBLE: would need above 100% on '+span;
   return head+'Need to achieve: '+(T.dir==='ge'?'at least ':'above ')+fmt(need,dp)+u+' per day on '+span+' ('+days+') to reach '+(T.dir==='ge'?'':'over ')+tl;
 }
+// Network weights from the Store Metric sheet: LS v2 by orders, Throughput / Skips / Shorts by OB units, IB TPH by inbound units
+var BM_SM=null, BM_SM_LOADING=false;
+var NET_W={lsv2:'ORDERS',tput:'OUTBOUND UNITS',skip:'OUTBOUND UNITS',short:'OUTBOUND UNITS',ibTph:'TOTAL INBOUND'};
+function bmLoadSM(){
+  if(BM_SM||BM_SM_LOADING) return; BM_SM_LOADING=true;
+  var cb='bmSm_'+Date.now(), s=document.createElement('script');
+  window[cb]=function(d){ BM_SM=(d&&Array.isArray(d.rows))?d.rows:[]; try{ delete window[cb]; }catch(e){} s.remove(); if(bmRows&&bmRows.length) bmRender(); };
+  s.onerror=function(){ BM_SM=[]; s.remove(); };
+  s.src=APPS_URL+'?action=storeMetric&callback='+cb; document.head.appendChild(s);
+}
+function smNum(v){ var n=parseFloat(String(v==null?'':v).replace(/,/g,'').replace('%','')); return isNaN(n)?0:n; }
+function bmWeights(period){
+  if(!BM_SM||!BM_SM.length) return null;
+  var m=String(period||'').match(/^([A-Za-z]+)\s+(\d{4})$/), w=String(period||'').match(/week\s*(\d+)/i), mi=-1, W={};
+  if(m) mi=MONTHS.findIndex(function(x){ return x.slice(0,3).toLowerCase()===m[1].slice(0,3).toLowerCase(); });
+  var rows=BM_SM.filter(function(r){
+    var d=String(r.DATE||r.Date||''), p=d.split(/[\/\-]/); if(p.length<3) return false;
+    var mo,yr; if(p[0].length===4){ yr=+p[0]; mo=+p[1]; } else { mo=+p[0]; yr=+p[2]; }
+    if(m) return yr===+m[2]&&mo===mi+1;
+    if(w){ var wk=String(r.Week||r.WEEK||'').match(/(\d+)/); return wk&&+wk[1]===+w[1]&&yr===new Date().getFullYear()-(new Date().getMonth()===0&&+w[1]>40?1:0); }
+    return false; });
+  if(!rows.length) return null;
+  Object.keys(NET_W).forEach(function(k){ W[k]={}; rows.forEach(function(r){ var st=String(r.STORE||'').trim().toUpperCase().replace(/_SS$/,''); W[k][st]=(W[k][st]||0)+smNum(r[NET_W[k]]); }); });
+  return W;
+}
+
 function bmTip(e){
   var t=document.getElementById('bm-tip'); if(!t){ t=document.createElement('div'); t.id='bm-tip'; t.style.cssText='position:fixed;z-index:9999;max-width:300px;background:#1F3864;color:#fff;font-size:12.5px;line-height:1.45;font-weight:600;padding:9px 12px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;display:none;'; document.body.appendChild(t); }
   var td=e.target.closest&&e.target.closest('td[data-need]');
@@ -379,8 +410,14 @@ function bmRender(){
     html += '</tr>';
   });
   // Network: simple average of the stores for each metric
-  var net=metricMeta.map(function(meta){ var vs=rows.map(function(r){ return r[meta.key]; }).filter(function(v){ return v!==null&&v!==undefined&&Number.isFinite(v); });
-    if(!vs.length) return {has:false}; var a=vs.reduce(function(x,y){ return x+y; },0)/vs.length, sc=scoreFns[meta.key](a), pc=meta.max?sc/meta.max:0;
+  // Network: LS v2, Throughput, Skips, Shorts and IB TPH weighted by store volume (Store Metric sheet); other metrics simple average
+  var WT=bmWeights(period); bmLoadSM();
+  var net=metricMeta.map(function(meta){ var rs=rows.filter(function(r){ var v=r[meta.key]; return v!==null&&v!==undefined&&Number.isFinite(v); });
+    if(!rs.length) return {has:false};
+    var wm=WT&&WT[meta.key], a, ws=0, sum=0;
+    if(wm){ rs.forEach(function(r){ var w=wm[String(r.store).toUpperCase()]||0; ws+=w; sum+=w*r[meta.key]; }); }
+    a=ws>0?sum/ws:rs.reduce(function(x,r){ return x+r[meta.key]; },0)/rs.length;
+    var sc=scoreFns[meta.key](a), pc=meta.max?sc/meta.max:0;
     return {has:true,v:a,sc:sc,need:bmNeed(meta.key,a,PD),col:pc>=0.99?'color:#1e7e34;background:#EAF6EC;':(pc>0?'color:#9a6b00;background:#FFF3D6;':'color:#B3261E;background:#FCEAEA;'),unit:meta.unit,max:meta.max}; });
   var netTot=net.reduce(function(a,c){ return a+(c.has?c.sc:0); },0);
   html += '<tr style="background:#E8EEF8;">';
