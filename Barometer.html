@@ -269,6 +269,47 @@ function bmApply(data){
   bmRender();
 }
 
+// Full-marks target per metric: dir 'lt' = must stay below, 'gt' above, 'ge' at or above
+var FULL_T={safety:{t:95,dir:'ge'},lsv2:{t:3,dir:'lt'},ibTph:{t:140,dir:'gt'},tput:{t:170,dir:'gt'},skip:{t:300,dir:'lt'},short:{t:300,dir:'lt'},
+  irdr:{t:4500,dir:'lt'},pqa:{t:95,dir:'ge'},conc:{t:0.5,dir:'lt'},whd:{t:0.15,dir:'lt'},whl:{t:0.1,dir:'lt'}};
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function dd(d){ return d.getDate()+' '+MSHORT[d.getMonth()]; }
+// Days for the hover: data is up to D-2 (today minus 2, from this device's clock); remaining = day after D-2 to period end
+function bmPeriodDays(period){
+  var now=new Date(), d2=new Date(now.getFullYear(),now.getMonth(),now.getDate()-2), first, last;
+  var m=String(period||'').match(/^([A-Za-z]+)\s+(\d{4})$/), w=String(period||'').match(/week\s*(\d+)/i);
+  if(m){ var mi=MONTHS.findIndex(function(x){ return x.toLowerCase()===m[1].toLowerCase()||x.slice(0,3).toLowerCase()===m[1].slice(0,3).toLowerCase(); }); if(mi<0) return null;
+    first=new Date(+m[2],mi,1); last=new Date(+m[2],mi+1,0); }
+  else if(w){ var y=d2.getFullYear(), j=new Date(y,0,1); first=new Date(y,0,1-j.getDay()+(+w[1]-1)*7); last=new Date(first.getFullYear(),first.getMonth(),first.getDate()+6); }
+  else return null;
+  if(d2<first||d2>last) return null;
+  var E=Math.round((d2-first)/864e5)+1, N=Math.round((last-first)/864e5)+1, R=N-E;
+  return {E:E,N:N,R:R,from:new Date(d2.getFullYear(),d2.getMonth(),d2.getDate()+1),to:last,d2:d2};
+}
+// What a store needs per day for the rest of the period to finish at the full-marks target (each day counts the same)
+function bmNeed(key,cur,P){
+  var T=FULL_T[key]; if(!T||!P) return '';
+  var lt=T.dir==='lt', ok=lt?cur<T.t:(T.dir==='gt'?cur>T.t:cur>=T.t); if(ok) return '';
+  var meta=metricMeta.filter(function(m){ return m.key===key; })[0], u=meta.unit, dp=(u==='%'?2:(key==='ibTph'||key==='tput'?0:0));
+  var head='Data up to '+dd(P.d2)+' (D-2) · ';
+  if(P.R<=0) return head+'Period closed, no days left';
+  var span=P.R===1?dd(P.from):(dd(P.from)+' to '+dd(P.to)), days=P.R+' day'+(P.R>1?'s':'');
+  var need=(T.t*P.N-cur*P.E)/P.R, tl=fmt(T.t,u==='%'?2:0)+u;
+  if(lt){ if(need<=0) return head+'NOT POSSIBLE: even 0'+u+' on '+span+' keeps it above '+tl;
+    return head+'Need to achieve: below '+fmt(need,dp)+u+' per day on '+span+' ('+days+') to finish under '+tl; }
+  if(u==='%'&&need>100) return head+'NOT POSSIBLE: would need above 100% on '+span;
+  return head+'Need to achieve: '+(T.dir==='ge'?'at least ':'above ')+fmt(need,dp)+u+' per day on '+span+' ('+days+') to reach '+(T.dir==='ge'?'':'over ')+tl;
+}
+function bmTip(e){
+  var t=document.getElementById('bm-tip'); if(!t){ t=document.createElement('div'); t.id='bm-tip'; t.style.cssText='position:fixed;z-index:9999;max-width:300px;background:#1F3864;color:#fff;font-size:12.5px;line-height:1.45;font-weight:600;padding:9px 12px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;display:none;'; document.body.appendChild(t); }
+  var td=e.target.closest&&e.target.closest('td[data-need]');
+  if(!td){ t.style.display='none'; return; }
+  var txt=td.getAttribute('data-need'); t.innerHTML=txt.replace(/NOT POSSIBLE/,'<span style="color:#fca5a5;">NOT POSSIBLE</span>').replace(/Need to achieve:/,'<span style="color:#fde68a;">Need to achieve:</span>');
+  t.style.display='block'; var x=e.clientX+14, y=e.clientY+14; if(x+310>innerWidth) x=e.clientX-314; if(y+90>innerHeight) y=e.clientY-90; t.style.left=x+'px'; t.style.top=y+'px';
+}
+document.addEventListener('mousemove',bmTip);
+
 function bmRender(){
   var period=document.getElementById('bm-month').value;
   var rows=bmRows.filter(function(r){ return r.period===period; });
@@ -282,6 +323,7 @@ function bmRender(){
   var thStickyStyle=thStyle+'position:sticky;background:#1F3864;';
   var tdStickyStyle='position:sticky;background:inherit;padding:11px 6px;border-bottom:1px solid #EEF1F6;';
 
+  var PD = bmPeriodDays(period);
   var computed = rows.map(function(row){
     var cells = metricMeta.map(function(meta){
       var raw = row[meta.key];
@@ -290,6 +332,7 @@ function bmRender(){
       var pct = meta.max ? score/meta.max : 0;
       var badgeColor = !hasVal ? 'color:#9AA5B4;background:transparent;' : (pct>=0.99 ? 'color:#1e7e34;background:#EAF6EC;' : (pct>0 ? 'color:#9a6b00;background:#FFF3D6;' : 'color:#B3261E;background:#FCEAEA;'));
       return {
+        need: hasVal ? bmNeed(meta.key, raw, PD) : '',
         actualLabel: hasVal ? (fmt(raw, meta.unit==='%'?2:1)+meta.unit) : '—', // % shows up to 2 decimals so 2.98 is not shown as 3
         scoreLabel: hasVal ? (fmt(score,1)+'/'+meta.max) : '',
         scoreStyle: 'font-size:12px;font-weight:600;margin-top:4px;padding:2px 6px;border-radius:8px;display:inline-block;'+badgeColor
@@ -326,7 +369,7 @@ function bmRender(){
     html += '<td style="'+tdStickyStyle+'left:0;font-weight:600;color:#4A5468;text-align:center;font-size:15px;">'+row.rank+'</td>';
     html += '<td style="'+tdStickyStyle+'left:40px;font-weight:700;color:#1F3864;font-size:15px;">'+row.store+'</td>';
     row.cells.forEach(function(cell){
-      html += '<td style="padding:9px 3px;border-bottom:1px solid #EEF1F6;text-align:center;mso-number-format:\'\\@\';">'+
+      html += '<td'+(cell.need?' data-need="'+cell.need.replace(/"/g,'&quot;')+'"':'')+' style="padding:9px 3px;border-bottom:1px solid #EEF1F6;text-align:center;mso-number-format:\'\\@\';'+(cell.need?'cursor:help;':'')+'">'+
         '<div style="font-weight:600;color:#2A3346;font-size:15px;">'+cell.actualLabel+'</div>'+
         (cell.scoreLabel? '<div style="'+cell.scoreStyle+'">'+cell.scoreLabel+'</div>' : '<div style="height:18px;"></div>')+'</td>';
     });
@@ -335,6 +378,19 @@ function bmRender(){
       '<div style="font-size:12px;color:#8891A0;margin-top:1px;">'+fmt(row.overall/85*100,1)+'%</div></td>';
     html += '</tr>';
   });
+  // Network: simple average of the stores for each metric
+  var net=metricMeta.map(function(meta){ var vs=rows.map(function(r){ return r[meta.key]; }).filter(function(v){ return v!==null&&v!==undefined&&Number.isFinite(v); });
+    if(!vs.length) return {has:false}; var a=vs.reduce(function(x,y){ return x+y; },0)/vs.length, sc=scoreFns[meta.key](a), pc=meta.max?sc/meta.max:0;
+    return {has:true,v:a,sc:sc,need:bmNeed(meta.key,a,PD),col:pc>=0.99?'color:#1e7e34;background:#EAF6EC;':(pc>0?'color:#9a6b00;background:#FFF3D6;':'color:#B3261E;background:#FCEAEA;'),unit:meta.unit,max:meta.max}; });
+  var netTot=net.reduce(function(a,c){ return a+(c.has?c.sc:0); },0);
+  html += '<tr style="background:#E8EEF8;">';
+  html += '<td style="'+tdStickyStyle+'left:0;border-top:2px solid #1F3864;text-align:center;color:#1F3864;font-weight:800;">—</td>';
+  html += '<td style="'+tdStickyStyle+'left:40px;border-top:2px solid #1F3864;font-weight:800;color:#1F3864;font-size:15px;">Network</td>';
+  net.forEach(function(c){ html += '<td'+(c.need?' data-need="'+c.need.replace(/"/g,'&quot;')+'"':'')+' style="padding:9px 3px;border-top:2px solid #1F3864;border-bottom:1px solid #EEF1F6;text-align:center;'+(c.need?'cursor:help;':'')+'">'+
+    '<div style="font-weight:800;color:#1F3864;font-size:15px;">'+(c.has?fmt(c.v,c.unit==='%'?2:1)+c.unit:'—')+'</div>'+
+    (c.has?'<div style="font-size:12px;font-weight:600;margin-top:4px;padding:2px 6px;border-radius:8px;display:inline-block;'+c.col+'">'+fmt(c.sc,1)+'/'+c.max+'</div>':'<div style="height:18px;"></div>')+'</td>'; });
+  html += '<td style="border-top:2px solid #1F3864;padding:9px 3px;text-align:center;background:#DCE5F3;"><div style="font-size:18px;font-weight:800;color:#1F3864;">'+fmt(netTot,1)+'</div><div style="font-size:12px;color:#5B6577;margin-top:1px;">'+fmt(netTot/85*100,1)+'%</div></td>';
+  html += '</tr>';
   html += '</tbody></table>';
   wrap.innerHTML = html;
 }
