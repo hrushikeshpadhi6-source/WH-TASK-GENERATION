@@ -254,7 +254,7 @@ function parsePaste(){
 function run(){
   $('msg').textContent='';
   var src = MODE==='file' ? (INV?INV.rows:null) : parsePaste();
-  if(!src||!src.length){$('msg').textContent=MODE==='file'?'Upload the Real Time Inventory file first':'Paste at least one tote ID or ASIN';return;}
+  if(!src||!src.length){$('msg').textContent=MODE==='file'?(INV?'No TransferTote locations in '+INV.name+', nothing to match':'Upload the Real Time Inventory file first'):'Paste at least one tote ID or ASIN';return;}
   if(!TSF.length){$('msg').textContent='Upload the transshipment file first';return;}
   var TS={}, tsTote={}, tsAsin={};
   TSF.forEach(function(f){f.rows.forEach(function(r){

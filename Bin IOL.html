@@ -219,7 +219,8 @@ function iolBuild(rows,kL,kT,kA,kQ,kN,name){
   rows.forEach(function(r){
     var asin=String(r[kA]||'').trim(); if(!asin) return;
     var loc=kL?String(r[kL]||'').trim():'', tote=kT&&r[kT]?String(r[kT]).trim():'';
-    var q=kQ?num(r[kQ]):1, k=iolCat(loc,tote), b=C[k], L=tote||loc;
+    var q=kQ?num(r[kQ]):1; if(kQ&&!(q>0)) return;   // out of stock rows (Quantity 0, LocationId N/A) are not live inventory
+    var k=iolCat(loc,tote), b=C[k], L=tote||loc;
     b.asins[asin]=1; b.units+=q; if(L) b.locs[L]=1;
     var it=b.items[asin]||(b.items[asin]={asin:asin,title:kN?r[kN]:'',units:0,locs:{},days:null}); it.units+=q; if(L) it.locs[L]=1;
     var dd=rowDays(r); if(dd!=null){ if(it.days==null||dd>it.days) it.days=dd; b.dsum=(b.dsum||0)+dd*q; b.dq=(b.dq||0)+q; if(b.dmax==null||dd>b.dmax) b.dmax=dd; var bk=dd<=7?0:dd<=30?1:dd<=60?2:3; b.bk=b.bk||[0,0,0,0]; b.bk[bk]+=q; }
