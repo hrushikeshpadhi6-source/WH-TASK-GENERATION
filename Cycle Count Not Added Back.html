@@ -150,9 +150,26 @@
         <button class="btn btn-dark" style="padding:8px 14px;font-size:12px;" onclick="exportX()">Export Excel</button>
       </div>
     </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+      <span style="font-size:12px;font-weight:800;color:#5d6b7a;margin-right:2px;">Bins:</span>
+      <button id="b-norm" class="tab on" onclick="togBin('norm')">Normal bins <span class="n" id="n-norm">0</span></button>
+      <button id="b-tscret" class="tab" onclick="togBin('tscret')">TSCRET bins <span class="n" id="n-tscret">0</span></button>
+      <button id="b-dmg" class="tab" onclick="togBin('dmg')">DMG bins <span class="n" id="n-dmg">0</span></button>
+      <button id="b-all" class="tab" onclick="togBin('all')">All bins <span class="n" id="n-all">0</span></button>
+      <span style="font-size:11.5px;color:#5d6b7a;">Everything below uses only the bins you pick</span>
+    </div>
+    <div style="overflow:auto;margin-bottom:14px;"><table><thead><tr><th>Total summary</th><th style="text-align:right;">Negative rows</th><th style="text-align:right;">Total negative</th><th style="text-align:right;">Positive rows</th><th style="text-align:right;">Total positive</th><th style="text-align:right;">Net</th></tr></thead><tbody id="sum"></tbody></table></div>
     <div id="kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;"></div>
     <div id="hint" style="font-size:12px;color:#5d6b7a;margin:14px 0 6px;">Click a box to see its ASINs</div>
     <div id="det"></div>
+    <div style="border-top:1px solid #e5e9ef;margin-top:18px;padding-top:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div><div style="font-size:15px;font-weight:800;">Checks to fix inventory</div><div style="font-size:12px;color:#5d6b7a;margin-top:2px;">Click a check to see its list</div></div>
+        <label style="font-size:12px;font-weight:700;color:#5d6b7a;">Big adjustment from <input id="big" type="number" min="1" value="5" oninput="render()" style="width:56px;border:1.5px solid #d7dee6;border-radius:8px;padding:5px 7px;font:700 12px inherit;font-family:inherit;"> units</label>
+      </div>
+      <div id="cks" class="tabs"></div>
+      <div id="ckd" style="margin-top:12px;"></div>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -164,7 +181,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function nk(s){return String(s).toLowerCase().replace(/[^a-z0-9]/g,'');}
 function pick(keys,names){for(var i=0;i<names.length;i++)for(var j=0;j<keys.length;j++)if(nk(keys[j])===names[i])return keys[j];return null;}
 function num(v){var n=parseFloat(String(v).replace(/,/g,''));return isNaN(n)?0:n;}
-function f0(v){return Math.round(v).toLocaleString('en-US');}
+function f0(v){return (Math.round(v)||0).toLocaleString('en-US');}
 function readFile(file,cb){
   var ext=file.name.split('.').pop().toLowerCase();
   if(ext==='csv'){ if(!window.Papa) return cb(null,'CSV parser still loading, try again'); Papa.parse(file,{header:true,skipEmptyLines:true,complete:function(r){cb(r.data);},error:function(e){cb(null,e.message);}}); return; }
@@ -180,13 +197,17 @@ function wireDrop(dropId,inputId,handler){
 }
 var STORE_NAMES={QAA1:'MBZ City',QAA6:'Khalifa City',QAA7:'Al Raha',QDC6:'Qusais',QDG5:'Business Bay',QDD3:'Yas Mall',QDG8:'DIFC',QHA5:'Sharjah',QDH5:'Arjan'};
 function storeOf(v){ return String(v||'').trim().toUpperCase().replace(/_SS$/,''); }
-var ROWS=[], NAMES=[], CUR_STORE='', VIEW='nab', RES=null;
+var SUMT=null, ROWS=[], NAMES=[], CUR_STORE='', VIEW='nab', RES=null, BINS={norm:true,tscret:false,dmg:false};
+var BIN_N={norm:'Normal bins',tscret:'TSCRET bins',dmg:'DMG bins'};
+function binOf(l){ l=String(l||'').toUpperCase(); if(/T-?S-?CRET|SCRET|SECRET/.test(l)) return 'tscret'; if(/DMG|DAMAGE/.test(l)) return 'dmg'; return 'norm'; }
+var BINSEL='norm';
+function togBin(b){ BINSEL=b; BINS={norm:b==='norm'||b==='all',tscret:b==='tscret'||b==='all',dmg:b==='dmg'||b==='all'}; CK=CK||''; render(); }
 
 // one row per movement
 function norm(rows){
   var keys=Object.keys(rows[0]||{}), k={A:pick(keys,['asin','fnsku']),Q:pick(keys,['quantity','qty','adjustmentquantity','units','delta']),N:pick(keys,['producttitle','title','itemname','productname']),
     L:pick(keys,['locationid','location','binid','bin']),T:pick(keys,['timestamp','eventtime','datetime','date','time','createdat']),U:pick(keys,['user','userid','login','associate','counter']),
-    P:pick(keys,['process','toolname','tool','processname']),W:pick(keys,['warehouseid','warehouse','store','storeid','site']),NT:pick(keys,['newtotalquantity','newquantity','newtotal'])};
+    P:pick(keys,['process','toolname','tool','processname']),W:pick(keys,['warehouseid','warehouse','store','storeid','site']),NT:pick(keys,['newtotalquantity','newquantity','newtotal']),M:pick(keys,['iogquantitymap','iogmap','iogquantity'])};
   if(!k.A||!k.Q) return {err:'Missing ASIN / Quantity column'};
   var out=[];
   rows.forEach(function(r){
@@ -194,7 +215,8 @@ function norm(rows){
     var p=k.P?String(r[k.P]||''):'';
     if(p && !/cycle|ihm|count|audit/i.test(p)) return;   // only cycle count movements
     var q=num(r[k.Q]); if(!q) return;
-    out.push({a:a,q:q,n:k.N?String(r[k.N]||''):'',l:k.L?String(r[k.L]||'').replace(/^Bin:/i,'').trim():'',t:k.T?String(r[k.T]||'').trim():'',u:k.U?String(r[k.U]||'').trim():'',w:k.W?storeOf(r[k.W]):'',nt:k.NT?r[k.NT]:''});
+    var nomap=!!k.M && !String(r[k.M]||'').trim();   // blank IogQuantityMap = recount, inventory not changed
+    out.push({nomap:nomap,b:binOf(k.L?r[k.L]:''),a:a,q:q,n:k.N?String(r[k.N]||''):'',l:k.L?String(r[k.L]||'').replace(/^Bin:/i,'').trim():'',t:k.T?String(r[k.T]||'').trim():'',u:k.U?String(r[k.U]||'').trim():'',w:k.W?storeOf(r[k.W]):'',nt:k.NT?r[k.NT]:''});
   });
   return {rows:out};
 }
@@ -202,8 +224,9 @@ function dayOf(t){ var m=String(t).match(/(\d{4})-(\d{2})-(\d{2})/); if(m) retur
 
 function compute(rows){
   // 1. a minus and a plus of the same units, same ASIN, same location, same second is a recount with no change: drop both
-  var pairs=0, used={}, idx={};
-  rows.forEach(function(r,i){ var key=r.w+'|'+r.a+'|'+r.l+'|'+r.t+'|'+Math.abs(r.q); (idx[key]=idx[key]||[]).push(i); });
+  var pairs=0, used={}, idx={}, hasMap=rows.some(function(r){return r.nomap;});
+  rows.forEach(function(r,i){ if(r.nomap){ used[i]=1; } });
+  if(!hasMap) rows.forEach(function(r,i){ var key=r.w+'|'+r.a+'|'+r.l+'|'+r.t+'|'+Math.abs(r.q); (idx[key]=idx[key]||[]).push(i); });
   Object.keys(idx).forEach(function(key){ var L=idx[key], neg=L.filter(function(i){return rows[i].q<0;}), pos=L.filter(function(i){return rows[i].q>0;});
     var m=Math.min(neg.length,pos.length); for(var j=0;j<m;j++){ used[neg[j]]=1; used[pos[j]]=1; pairs++; } });
   var mv=rows.filter(function(r,i){return !used[i];});
@@ -218,7 +241,7 @@ function compute(rows){
   var back=made.filter(function(o){return o.net>=0;}).sort(function(x,y){return x.neg-y.neg;});
   var found=all.filter(function(o){return o.neg===0&&o.pos>0;}).sort(function(x,y){return y.pos-x.pos;});
   var S=function(a,f){return a.reduce(function(s,o){return s+f(o);},0);};
-  return {pairs:pairs,moves:mv.length,made:made,nab:nab,back:back,found:found,
+  return {hasMap:hasMap,mv:mv,pairRows:rows.filter(function(r,i){return used[i];}),pairs:pairs,moves:mv.length,made:made,nab:nab,back:back,found:found,
     madeU:-S(made,function(o){return o.neg;}), nabU:-S(nab,function(o){return o.net;}), backU:-S(back,function(o){return o.neg;}), foundU:S(found,function(o){return o.pos;}),
     asins:all.length};
 }
@@ -239,18 +262,80 @@ function render(){
   var sel=$('f-day'), cur=sel.value;
   sel.innerHTML='<option value="">All dates'+(days.length?' ('+days[0]+(days.length>1?' to '+days[days.length-1]:'')+')':'')+'</option>'+days.map(function(d){return '<option value="'+d+'"'+(d===cur?' selected':'')+'>'+d+'</option>';}).join('');
   sel.style.display=days.length>1?'':'none';
-  var rows=ROWS.filter(function(r){ return (!CUR_STORE||r.w===CUR_STORE)&&(!sel.value||dayOf(r.t)===sel.value); });
+  var base=ROWS.filter(function(r){ return (!CUR_STORE||r.w===CUR_STORE)&&(!sel.value||dayOf(r.t)===sel.value); });
+  ['norm','tscret','dmg'].forEach(function(b){ $('b-'+b).className='tab'+(BINSEL===b?' on':''); $('n-'+b).textContent=f0(base.filter(function(r){return r.b===b;}).length); });
+  $('b-all').className='tab'+(BINSEL==='all'?' on':''); $('n-all').textContent=f0(base.length);
+  var rows=base.filter(function(r){ return BINS[r.b]; });
   drawStore(stores);
   RES=compute(rows); var R=RES;
-  $('sub').textContent=f0(rows.length)+' cycle count rows · '+f0(R.asins)+' ASINs counted · '+f0(R.pairs)+' recount pairs with no change left out';
+  var sm=function(L){ var o={nr:0,nu:0,pr:0,pu:0}; L.forEach(function(r){ if(r.q<0){o.nr++;o.nu+=r.q;} else {o.pr++;o.pu+=r.q;} }); return o; };
+  var line=function(t,o,st){ return '<tr style="'+(st||'')+'"><td style="font-weight:700;">'+t+'</td><td style="text-align:right;">'+f0(o.nr)+'</td><td style="text-align:right;" class="neg">'+f0(o.nu)+'</td><td style="text-align:right;">'+f0(o.pr)+'</td><td style="text-align:right;" class="posv">+'+f0(o.pu)+'</td><td style="text-align:right;font-weight:800;" class="'+(o.nu+o.pu<0?'neg':'posv')+'">'+(o.nu+o.pu>0?'+':'')+f0(o.nu+o.pu)+'</td></tr>'; };
+  var sh=''; ['norm','tscret','dmg'].forEach(function(b){ if(BINS[b]) sh+=line(BIN_N[b],sm(R.mv.filter(function(r){return r.b===b;}))); });
+  var T=sm(R.mv); SUMT=T; sh+=line('Total',T,'background:#f1f5f9;font-weight:800;');
+  if(R.pairRows.length){ var P=sm(R.pairRows); sh+=line(R.hasMap?'Blank IogQuantityMap, no change (left out)':'Recount pairs, no change (left out)',P,'color:#8a8f98;'); }
+  $('sum').innerHTML=sh;
+  $('sub').textContent=f0(rows.length)+' cycle count rows · '+f0(R.asins)+' ASINs counted · '+f0(R.pairRows.length)+(R.hasMap?' rows with blank IogQuantityMap left out (recount, no inventory change)':' recount rows with no change left out');
   var box=function(v,c,t,big,s){ return '<div class="kc'+(VIEW===v?' on':'')+'" onclick="pickView(\''+v+'\')" style="border:1px solid #d7dee6;border-left:4px solid '+c+';border-radius:12px;padding:12px;background:'+(v==='nab'?'#fff5f5':'#fff')+';"><div style="font-size:11px;font-weight:800;color:'+c+';letter-spacing:.04em;">'+t+'</div><div style="font-size:24px;font-weight:900;margin-top:4px;">'+big+'</div><div style="font-size:12px;color:#5d6b7a;">'+s+'</div></div>'; };
   $('kpi').innerHTML=
     box('made','#334155','MADE NEGATIVE',f0(R.made.length)+' ASINs',f0(R.madeU)+' units')+
     box('back','#16a34a','ADDED BACK',f0(R.back.length)+' ASINs',f0(R.backU)+' units, not counted')+
     box('nab','#b91c1c','NOT ADDED BACK',f0(R.nab.length)+' ASINs',f0(R.nabU)+' units still minus')+
     box('found','#2563eb','FOUND ONLY (PLUS)',f0(R.found.length)+' ASINs',f0(R.foundU)+' units');
+  CHK=checks(R,ROWS.filter(function(r){ return (!CUR_STORE||r.w===CUR_STORE)&&BINS[r.b]; })); drawCk();
   drawDet();
   $('res').style.display='';
+}
+var CK='', CHK=null;
+function pickCk(c){ CK=CK===c?'':c; drawCk(); }
+function dnum(d){ var m=String(d).match(/(\d{4})-(\d{2})-(\d{2})/); return m?Date.UTC(+m[1],+m[2]-1,+m[3])/86400000:null; }
+function isFresh(r){ return /^P-\d+-[CF]/i.test(r.l)||/fresh|chilled|frozen|yog|milk|chicken|meat|fish|egg|cheese|bread|labneh|laban/i.test(r.n); }
+function checks(R,allRows){
+  var big=Math.max(1,num($('big').value)||5), nabSet={}, backSet={};
+  R.nab.forEach(function(o){nabSet[o.w+'|'+o.a]=1;}); R.back.forEach(function(o){backSet[o.w+'|'+o.a]=1;});
+  var st=function(r){ var k=r.w+'|'+r.a; return nabSet[k]?'Not added back':backSet[k]?'Added back':r.q>0?'Found':''; };
+  // 1 wrong bin: minus in one bin, plus in another bin for the same ASIN
+  var wrong=R.made.filter(function(o){ return o.adds.some(function(a){ return o.ev.some(function(e){ return a.l&&e.l&&a.l!==e.l; }); }); });
+  // 2 fresh / chiller / frozen made negative
+  var fresh=R.mv.filter(function(r){ return r.q<0&&isFresh(r); });
+  // 3 big single adjustments
+  var bigs=R.mv.filter(function(r){ return Math.abs(r.q)>=big; }).sort(function(a,b){return Math.abs(b.q)-Math.abs(a.q);});
+  // 4 bin left at zero after the minus
+  var zero=R.mv.filter(function(r){ return r.q<0&&r.nt!==''&&r.nt!=null&&num(r.nt)===0; });
+  // 6 by user
+  var U={}; R.mv.forEach(function(r){ var u=r.u||'(no user)', o=U[u]||(U[u]={u:u,nr:0,nu:0,pr:0,pu:0,asins:{},nab:0,nabA:{}}); if(r.q<0){o.nr++;o.nu+=r.q;o.asins[r.a]=1; if(nabSet[r.w+'|'+r.a]&&!o.nabA[r.a]){o.nabA[r.a]=1;} } else {o.pr++;o.pu+=r.q;} });
+  var users=Object.keys(U).map(function(k){var o=U[k]; o.madeA=Object.keys(o.asins).length; o.nab=Object.keys(o.nabA).length; return o;}).sort(function(a,b){return a.nu-b.nu;});
+  // 8 carry-over: all dates in the file (store and bin filter kept), made negative on an earlier day and still minus at the end
+  var days={}; allRows.forEach(function(r){var d=dayOf(r.t); if(d) days[d]=1;}); days=Object.keys(days).sort();
+  var carry=[], multi=days.length>1;
+  if(multi){ var A=compute(allRows), last=days[days.length-1];
+    carry=A.nab.map(function(o){ var f=o.ev.map(function(e){return dayOf(e.t);}).filter(Boolean).sort()[0]||''; return {o:o,first:f,open:f?dnum(last)-dnum(f):0}; })
+      .filter(function(x){return x.first&&x.first<last;}).sort(function(a,b){return b.open-a.open||a.o.net-b.o.net;}); }
+  return {big:big,st:st,wrong:wrong,fresh:fresh,bigs:bigs,zero:zero,users:users,carry:carry,multi:multi,days:days};
+}
+function drawCk(){
+  var C=CHK; if(!C) return;
+  var defs=[['wrong','Wrong bin (minus in one, plus in another)',C.wrong.length],['fresh','Fresh / chiller / frozen made negative',C.fresh.length],['big','Big adjustments ('+C.big+'+ units)',C.bigs.length],['zero','Bin left at zero after minus',C.zero.length],['user','By user',C.users.length],['carry','Carry-over from earlier days',C.multi?C.carry.length:'-']];
+  $('cks').innerHTML=defs.map(function(d){return '<button class="tab'+(CK===d[0]?' on':'')+'" onclick="pickCk(\''+d[0]+'\')">'+d[1]+' <span class="n">'+d[2]+'</span></button>';}).join('');
+  var d=$('ckd'); if(!CK){ d.innerHTML=''; return; }
+  var wrap=function(t,head,body){ return '<div style="font-size:12px;color:#5d6b7a;margin-bottom:6px;">'+t+'</div><div style="max-height:460px;overflow:auto;border:1px solid #e5e9ef;border-radius:10px;"><table><thead><tr>'+head.map(function(h){return '<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+(body||'<tr><td colspan="'+head.length+'" style="color:#5d6b7a;">Nothing found</td></tr>')+'</tbody></table></div>'; };
+  var stp=function(s){ return s?'<span class="pill '+(s==='Not added back'?'p-red':s==='Added back'?'p-grn':'p-blu')+'">'+s+'</span>':''; };
+  var q=function(v){ return '<span class="'+(v<0?'neg':'posv')+'">'+(v>0?'+':'')+v+'</span>'; };
+  var rowTx=function(r){ return '<td class="mono" style="font-weight:700;">'+esc(r.a)+'</td><td style="max-width:280px;">'+esc(r.n.slice(0,70))+'</td><td>'+q(r.q)+'</td><td class="mono">'+esc(r.t)+'</td><td class="mono">'+esc(r.l)+'</td><td>'+esc(r.u)+'</td>'; };
+  var h='';
+  if(CK==='wrong') h=wrap('Same ASIN made negative in one bin and found in another. Stock is in the wrong bin: correct the bin and check who stowed or picked there.',['ASIN','Item','Minus (bin · units · user · time)','Plus (bin · units · user · time)','Net','Status'],
+    C.wrong.map(function(o){ return '<tr><td class="mono" style="font-weight:700;">'+esc(o.a)+'</td><td style="max-width:260px;">'+esc(o.n.slice(0,70))+'</td><td style="font-size:11.5px;">'+evTxt(o.ev,-1)+'</td><td style="font-size:11.5px;">'+evTxt(o.adds,1)+'</td><td>'+q(o.net)+'</td><td>'+stp(o.net<0?'Not added back':'Added back')+'</td></tr>'; }).join(''));
+  if(CK==='fresh') h=wrap('Fresh, chiller and frozen items made negative by cycle count. If the item went bad it should go to DMG, not cycle count.',['ASIN','Item','Units','Time','Location','User','Status'],
+    C.fresh.map(function(r){ return '<tr>'+rowTx(r)+'<td>'+stp(C.st(r))+'</td></tr>'; }).join(''));
+  if(CK==='big') h=wrap('Single adjustments of '+C.big+' units or more, minus and plus. Recount these before closing the day.',['ASIN','Item','Units','Time','Location','User','Status'],
+    C.bigs.map(function(r){ return '<tr>'+rowTx(r)+'<td>'+stp(C.st(r))+'</td></tr>'; }).join(''));
+  if(CK==='zero') h=wrap('Bins that became empty (NewTotalQuantity 0) after the minus. Physically check the bin and the bins next to it.',['ASIN','Item','Units','Time','Location','User','Status'],
+    C.zero.map(function(r){ return '<tr>'+rowTx(r)+'<td>'+stp(C.st(r))+'</td></tr>'; }).join(''));
+  if(CK==='user') h=wrap('Cycle count movements per user.',['User','Negative rows','Negative units','Positive rows','Positive units','Net','ASINs made negative','Not added back ASINs'],
+    C.users.map(function(o){ return '<tr><td style="font-weight:700;">'+esc(o.u)+'</td><td>'+o.nr+'</td><td class="neg">'+(o.nu||'')+'</td><td>'+o.pr+'</td><td class="posv">'+(o.pu?'+'+o.pu:'')+'</td><td>'+q(o.nu+o.pu)+'</td><td>'+o.madeA+'</td><td class="'+(o.nab?'neg':'')+'">'+o.nab+'</td></tr>'; }).join(''));
+  if(CK==='carry') h=C.multi?wrap('Made negative on an earlier day ('+C.days[0]+' to '+C.days[C.days.length-1]+') and still not added back at the end. These turn into WHL loss at week end.',['ASIN','Item','First minus day','Days open','Net','Made negative (time · location · user)'],
+    C.carry.map(function(x){ var o=x.o; return '<tr><td class="mono" style="font-weight:700;">'+esc(o.a)+'</td><td style="max-width:280px;">'+esc(o.n.slice(0,70))+'</td><td class="mono">'+x.first+'</td><td style="font-weight:800;">'+x.open+'</td><td>'+q(o.net)+'</td><td style="font-size:11.5px;">'+evTxt(o.ev,-1)+'</td></tr>'; }).join(''))
+    :'<div style="font-size:13px;color:#5d6b7a;">Upload more than one day (for example yesterday and today together) to see the carry-over.</div>';
+  d.innerHTML=h;
 }
 function evTxt(list,sign){ return list.map(function(e){ return '<div style="white-space:nowrap;"><span class="'+(sign<0?'neg':'posv')+'">'+(e.q>0?'+':'')+e.q+'</span> <span class="mono" style="color:#5d6b7a;">'+esc(e.t||'')+'</span> <span class="mono">'+esc(e.l||'')+'</span>'+(e.u?' <span style="color:#5d6b7a;">'+esc(e.u)+'</span>':'')+'</div>'; }).join(''); }
 function drawDet(){
@@ -270,10 +355,15 @@ function exportX(){
   var R=RES, wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([
     {Check:'Made negative',ASINs:R.made.length,Units:R.madeU},{Check:'Added back',ASINs:R.back.length,Units:R.backU},
-    {Check:'Not added back',ASINs:R.nab.length,Units:R.nabU},{Check:'Found only (plus)',ASINs:R.found.length,Units:R.foundU}]),'Summary');
+    {Check:'Not added back',ASINs:R.nab.length,Units:R.nabU},{Check:'Found only (plus)',ASINs:R.found.length,Units:R.foundU},{},
+    {Check:'Total negative units',Units:SUMT.nu},{Check:'Total positive units',Units:SUMT.pu},{Check:'Net units',Units:SUMT.nu+SUMT.pu},{Check:'Bins included',ASINs:['norm','tscret','dmg'].filter(function(b){return BINS[b];}).map(function(b){return BIN_N[b];}).join(', ')}]),'Summary');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(R.nab,'Not added back')),'Not added back');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(R.back,'Added back')),'Added back');
   if(R.found.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(R.found,'Found only')),'Found only');
+  var C=CHK, rr=function(L){ return L.map(function(r){ return {ASIN:r.a,Item:r.n,Units:r.q,Time:r.t,Location:r.l,User:r.u,Status:C.st(r)}; }); }, add=function(a,n){ if(a.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(a),n); };
+  add(flat(C.wrong,'Wrong bin'),'Wrong bin'); add(rr(C.fresh),'Fresh negatives'); add(rr(C.bigs),'Big adjustments'); add(rr(C.zero),'Bin at zero');
+  add(C.users.map(function(o){return {User:o.u,'Negative rows':o.nr,'Negative units':o.nu,'Positive rows':o.pr,'Positive units':o.pu,Net:o.nu+o.pu,'ASINs made negative':o.madeA,'Not added back ASINs':o.nab};}),'By user');
+  add(C.carry.map(function(x){return {ASIN:x.o.a,Item:x.o.n,'First minus day':x.first,'Days open':x.open,Net:x.o.net,'Made negative on':x.o.ev.map(function(e){return e.t;}).join(', '),Location:x.o.ev.map(function(e){return e.l;}).join(', ')};}),'Carry-over');
   XLSX.writeFile(wb,'Cycle_Count_Not_Added_Back_'+(CUR_STORE||'All')+'_'+($('f-day').value||new Date().toISOString().slice(0,10))+'.xlsx');
 }
 function copyList(){
