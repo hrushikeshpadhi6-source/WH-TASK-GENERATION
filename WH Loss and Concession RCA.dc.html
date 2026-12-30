@@ -544,7 +544,7 @@ class Component extends DCLogic {
             const m = String(v || '').match(/[A-Z0-9]{3,6}_[A-Z0-9_]{3,10}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); return m ? m[0] : ''; };
           const toteFromEvent = v => { const p = String(v || '').split('|').map(s => s.trim()).find(s => /^ts[A-Za-z0-9]{4,}$/i.test(s)); return p || ''; };
           const toteOf = v => { const s = String(v || ''); const m = s.match(/TransferTote:\s*([A-Za-z0-9]+)/i) || s.match(/\b(ts[A-Za-z0-9]{6,})\b/); return m ? m[1] : ''; };
-          const base = r => ({ tsid: tsFromEvent(g(r, 'event_id')) || (tsCol ? String(g(r, tsCol) || '').replace(/^'/, '').trim() : ''), tote: toteOf(g(r, 'location_id')) || toteFromEvent(g(r, 'event_id')), evAt: [fDay(g(r, 'event_day')), fTime(g(r, 'event_time'))].filter(Boolean).join(' '), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'week'), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), qty: +g(r, 'quantity') || 0, perish: g(r, 'perishable_flag'), process: g(r, 'process'), gl: g(r, 'wbr_gl_description'), adj: String(g(r, 'adjustment_code') || '') });
+          const base = r => ({ tsid: tsFromEvent(g(r, 'event_id')) || (tsCol ? String(g(r, tsCol) || '').replace(/^'/, '').trim() : ''), tote: toteOf(g(r, 'location_id')) || toteFromEvent(g(r, 'event_id')), evAt: [fDay(g(r, 'event_day')), fTime(g(r, 'event_time'))].filter(Boolean).join(' '), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'week'), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), qty: +g(r, 'quantity') || 0, perish: g(r, 'perishable_flag'), process: g(r, 'process'), gl: g(r, 'wbr_gl_description'), adj: String(g(r, 'adjustment_code') || ''), tool: String(g(r, 'tool_name') || '') });
           const whd = body.filter(r => /whd/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: +g(r, 'usd_val') || 0, aed: aedCol ? (+g(r, aedCol) || 0) : null }));
           const whl = body.filter(r => /whl/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: hasUSD >= 0 ? (+r[hasUSD] || 0) : -(+g(r, 'usd_val') || 0), aed: aedCol && hasUSD < 0 ? -(+g(r, aedCol) || 0) : null }));
           next.lossAed = !!aedCol && hasUSD < 0;
@@ -774,6 +774,13 @@ class Component extends DCLogic {
       L.push('', 'TOP LOSS DRIVERS'); tagged.forEach(t => L.push(bullet(t)));
       const ln = this.lanes(sc), lnV = ln.reduce((s, l) => s + l.usd, 0);
       if (ln.length) { L.push('', 'TRANSSHIP CONTRIBUTION BY SOURCE'); ln.forEach(l => L.push(`• ${l.src}${l.dests.size ? ' → ' + [...l.dests].join(', ') : ''}: ${usd(l.usd)} (${pct(lnV ? l.usd / lnV : 0)}) · ${l.ts.size} transship${l.ts.size > 1 ? 's' : ''} · ${l.units} units`)); }
+      const sp = this.whlSplit(sc), P = v => pct(sp.real ? v / sp.real : 0);
+      L.push('', 'LOSS CONTRIBUTION (ADDED-BACK ITEMS EXCLUDED)',
+        `• Real loss: ${usd(sp.real)} (transship + store miss)`,
+        `• Transship miss: ${sp.tsN} ASINs, ${sp.tsU} units, ${usd(sp.tsV)} (${P(sp.tsV)})`,
+        `• Store miss (cycle count and skips not added back): ${sp.nabN} ASINs, ${sp.nabU} units, ${usd(sp.nabV)} (${P(sp.nabV)})`);
+      sp.nab.forEach(o => L.push(`   ${o.asin} | ${shortName(o.item)} | ${-o.q} unit${-o.q === 1 ? '' : 's'} | ${usd(-o.usd)}`));
+      L.push(`• Made negative and added back in the week: ${sp.backN} ASINs, not counted`);
       L.push('', 'LOSS CONTRIBUTION SUMMARY', `• Found (+): ${usd(found)}`, `• Missing (-): ${usd(miss)}`, `• Transship losses (-): ${usd(ts)}`, `• Net: ${net < 0 ? '-' : ''}${usd(Math.abs(net))}`);
       Object.keys(byReason).forEach(r => L.push(`• ${r}: ${byReason[r].length} ASIN${byReason[r].length > 1 ? 's' : ''}, ${usd(sumOf(byReason[r]))}`));
       L.push('', 'CONCLUSION AND ACTION PLAN', `Gross losses reached ${usd(total)} in ${wk}, with a net result of ${net < 0 ? '-' : ''}${usd(Math.abs(net))}. The top ${top.length} ASINs drive ${pct(total ? topV / total : 0)} of the gross loss value.`);
@@ -782,6 +789,23 @@ class Component extends DCLogic {
     const acts = Object.keys(byReason).map(r => { const a = ACTIONS[r]; return typeof a === 'object' ? (a[m] || a.missing) : a; }).filter(Boolean);
     acts.forEach(a => L.push('• ' + a));
     return L.join('\n');
+  }
+
+  // WHL store contribution for the selected store / week:
+  // transship losses, and cycle count ASINs made negative that are still negative at the end of the week (not added back)
+  whlSplit(sc) {
+    const rs = sc.scoped, isTs = r => /transship/i.test(r.adj + ' ' + r.tool), isCC = r => /cycle\s*count|skip/i.test(r.tool + ' ' + r.process);   // store adjustments: cycle count and skips
+    const ts = rs.filter(isTs), cc = rs.filter(r => !isTs(r) && isCC(r));
+    const g = new Map();
+    cc.forEach(r => { const k = r.store + '|' + r.asin, o = g.get(k) || { asin: r.asin, item: r.item, store: r.store, q: 0, usd: 0, neg: false, negQ: 0, negUsd: 0 };
+      o.q += r.qty; o.usd += r.usd; if (r.qty < 0 || r.usd < 0) { o.neg = true; o.negQ += r.qty; o.negUsd += r.usd; } g.set(k, o); });
+    const made = [...g.values()].filter(o => o.neg), nab = made.filter(o => o.q < 0 || (o.q === 0 && o.usd < -0.005)).sort((a, b) => a.usd - b.usd);
+    const S = (a, f) => a.reduce((x, o) => x + f(o), 0);
+    return { tsN: new Set(ts.map(r => r.asin)).size, tsU: -S(ts, r => r.qty), tsV: -S(ts, r => r.usd),
+      madeN: made.length, madeU: -S(made, o => o.negQ), madeV: -S(made, o => o.negUsd), backN: made.length - nab.length,
+      nab, nabN: nab.length, nabU: -S(nab, o => o.q), nabV: -S(nab, o => o.usd),
+      gross: -S(rs.filter(r => r.usd < 0), r => r.usd),
+      real: -S(ts, r => r.usd) + -S(nab, o => o.usd) };   // real loss = transship + store miss (added-back items do not count)
   }
 
   npAsins(sc) {
@@ -816,6 +840,9 @@ class Component extends DCLogic {
       stats.push({ label: 'Gross loss', value: usd(sc.total), note: 'Missing + transship' });
       stats.push({ label: 'Found', value: usd(found), note: 'Positive adjustments' });
       stats.push({ label: 'Net', value: (net < 0 ? '-' : '') + usd(Math.abs(net)), note: sc.gms > 0 ? pct2(net / sc.gms) + ' of GMS' : (net >= 0 ? 'No net loss' : 'Net loss') });
+      const sp = this.whlSplit(sc);
+      stats.push({ label: 'Transship miss', value: pct(sp.real ? sp.tsV / sp.real : 0), note: usd(sp.tsV) + ' · ' + sp.tsN + ' ASINs · ' + sp.tsU + ' units' });
+      stats.push({ label: 'Store miss (not added back)', value: pct(sp.real ? sp.nabV / sp.real : 0), note: usd(sp.nabV) + ' · ' + sp.nabN + ' ASINs · ' + sp.nabU + ' units' });
     }
     const topV = top.reduce((s, x) => s + x.usd, 0);
     stats.push({ label: 'Top ' + st.topN + ' share', value: pct(sc.total ? topV / sc.total : 0), note: usd(topV) });
