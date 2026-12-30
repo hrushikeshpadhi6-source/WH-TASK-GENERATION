@@ -279,6 +279,48 @@ textarea,input,select,button{font-family:inherit}
     </div>
   </sc-if>
 
+  <sc-if value="{{ showSM }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fff;border:1px solid #e2e0da;border-radius:10px;overflow:auto">
+      <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #e2e0da;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:600;font-size:15px">Store miss · made negative, not added back</div>
+          <div style="font-size:12px;color:#6b6a64;margin-top:3px">{{ smNote }}</div>
+        </div>
+        <button onClick="{{ onSM }}" style="border:1px solid #1f5e4a;background:{{ smBtnBg }};color:{{ smBtnColor }};border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer">{{ smBtn }}</button>
+      </div>
+      <sc-if value="{{ smOpen }}" hint-placeholder-val="{{ false }}">
+        <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:760px">
+          <thead>
+            <tr style="background:#f8f7f4;text-align:left;color:#4a4944">
+              <th style="padding:9px 12px;font-weight:500;width:28px">#</th>
+              <th style="padding:9px 12px;font-weight:500;width:120px">ASIN</th>
+              <th style="padding:9px 12px;font-weight:500">Item</th>
+              <th style="padding:9px 12px;font-weight:500;width:60px;text-align:right">Units</th>
+              <th style="padding:9px 12px;font-weight:500;width:90px;text-align:right">{{ curLabel }}</th>
+              <th style="padding:9px 12px;font-weight:500;width:170px">Made negative on</th>
+              <th style="padding:9px 12px;font-weight:500;width:150px">Location</th>
+              <th style="padding:9px 12px;font-weight:500;width:100px">By</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{ smRows }}" as="r" hint-placeholder-count="3">
+              <tr style="border-top:1px solid #eeece6">
+                <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#8a8880">{{ r.n }}</td>
+                <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600">{{ r.asin }}</td>
+                <td style="padding:9px 12px">{{ r.item }}</td>
+                <td style="padding:9px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px">{{ r.units }}</td>
+                <td style="padding:9px 12px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:#b42318">{{ r.usd }}</td>
+                <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#4a4944">{{ r.when }}</td>
+                <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#4a4944">{{ r.loc }}</td>
+                <td style="padding:9px 12px;font-size:12px;color:#4a4944">{{ r.by }}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </sc-if>
+    </div>
+  </sc-if>
+
   <sc-if value="{{ showNP }}" hint-placeholder-val="{{ false }}">
     <div style="background:#fff;border:1px solid #e2e0da;border-radius:10px;overflow:auto">
       <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:1px solid #e2e0da;flex-wrap:wrap">
@@ -544,7 +586,7 @@ class Component extends DCLogic {
             const m = String(v || '').match(/[A-Z0-9]{3,6}_[A-Z0-9_]{3,10}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); return m ? m[0] : ''; };
           const toteFromEvent = v => { const p = String(v || '').split('|').map(s => s.trim()).find(s => /^ts[A-Za-z0-9]{4,}$/i.test(s)); return p || ''; };
           const toteOf = v => { const s = String(v || ''); const m = s.match(/TransferTote:\s*([A-Za-z0-9]+)/i) || s.match(/\b(ts[A-Za-z0-9]{6,})\b/); return m ? m[1] : ''; };
-          const base = r => ({ tsid: tsFromEvent(g(r, 'event_id')) || (tsCol ? String(g(r, tsCol) || '').replace(/^'/, '').trim() : ''), tote: toteOf(g(r, 'location_id')) || toteFromEvent(g(r, 'event_id')), evAt: [fDay(g(r, 'event_day')), fTime(g(r, 'event_time'))].filter(Boolean).join(' '), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'week'), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), qty: +g(r, 'quantity') || 0, perish: g(r, 'perishable_flag'), process: g(r, 'process'), gl: g(r, 'wbr_gl_description'), adj: String(g(r, 'adjustment_code') || ''), tool: String(g(r, 'tool_name') || '') });
+          const base = r => ({ tsid: tsFromEvent(g(r, 'event_id')) || (tsCol ? String(g(r, tsCol) || '').replace(/^'/, '').trim() : ''), tote: toteOf(g(r, 'location_id')) || toteFromEvent(g(r, 'event_id')), evAt: [fDay(g(r, 'event_day')), fTime(g(r, 'event_time'))].filter(Boolean).join(' '), store: String(g(r, 'warehouse_id')).trim(), week: g(r, 'week'), asin: String(g(r, 'asin')).trim(), item: g(r, 'item_name'), qty: +g(r, 'quantity') || 0, perish: g(r, 'perishable_flag'), process: g(r, 'process'), gl: g(r, 'wbr_gl_description'), adj: String(g(r, 'adjustment_code') || ''), tool: String(g(r, 'tool_name') || ''), loc: String(g(r, 'location_id') || '').replace(/^Bin:/i, '') });
           const whd = body.filter(r => /whd/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: +g(r, 'usd_val') || 0, aed: aedCol ? (+g(r, aedCol) || 0) : null }));
           const whl = body.filter(r => /whl/i.test(g(r, 'bucket'))).map(r => ({ ...base(r), usd: hasUSD >= 0 ? (+r[hasUSD] || 0) : -(+g(r, 'usd_val') || 0), aed: aedCol && hasUSD < 0 ? -(+g(r, aedCol) || 0) : null }));
           next.lossAed = !!aedCol && hasUSD < 0;
@@ -797,8 +839,8 @@ class Component extends DCLogic {
     const rs = sc.scoped, isTs = r => /transship/i.test(r.adj + ' ' + r.tool), isCC = r => /cycle\s*count|skip/i.test(r.tool + ' ' + r.process);   // store adjustments: cycle count and skips
     const ts = rs.filter(isTs), cc = rs.filter(r => !isTs(r) && isCC(r));
     const g = new Map();
-    cc.forEach(r => { const k = r.store + '|' + r.asin, o = g.get(k) || { asin: r.asin, item: r.item, store: r.store, q: 0, usd: 0, neg: false, negQ: 0, negUsd: 0 };
-      o.q += r.qty; o.usd += r.usd; if (r.qty < 0 || r.usd < 0) { o.neg = true; o.negQ += r.qty; o.negUsd += r.usd; } g.set(k, o); });
+    cc.forEach(r => { const k = r.store + '|' + r.asin, o = g.get(k) || { asin: r.asin, item: r.item, store: r.store, q: 0, usd: 0, neg: false, negQ: 0, negUsd: 0, when: new Set(), locs: new Set(), by: new Set() };
+      o.q += r.qty; o.usd += r.usd; if (r.qty < 0 || r.usd < 0) { o.neg = true; o.negQ += r.qty; o.negUsd += r.usd; if (r.evAt) o.when.add(r.evAt); if (r.loc) o.locs.add(r.loc); o.by.add(/skip/i.test(r.tool) ? 'Skips' : 'Cycle count'); } g.set(k, o); });
     const made = [...g.values()].filter(o => o.neg), nab = made.filter(o => o.q < 0 || (o.q === 0 && o.usd < -0.005)).sort((a, b) => a.usd - b.usd);
     const S = (a, f) => a.reduce((x, o) => x + f(o), 0);
     return { tsN: new Set(ts.map(r => r.asin)).size, tsU: -S(ts, r => r.qty), tsV: -S(ts, r => r.usd),
@@ -856,6 +898,13 @@ class Component extends DCLogic {
       metricTabs: Object.keys(METRICS).map(k => ({ label: METRICS[k].label, ...tab(k === m), onClick: () => this.setState({ metric: k, report: null, week: 'All weeks', pasteMsg: '' }) })),
       showPerish: m === 'quality',
       showWhlType: m === 'whl',
+      ...(() => { if (m !== 'whl') return { showSM: false };
+        const sp = this.whlSplit(sc), P = v => pct(sp.real ? v / sp.real : 0);
+        return { showSM: sc.scoped.length > 0, smOpen: !!st.smOpen,
+          smNote: sp.nabN + ' ASINs · ' + sp.nabU + ' units · ' + usd(sp.nabV) + ' · Store miss ' + P(sp.nabV) + ' / Transship miss ' + P(sp.tsV) + ' of real loss ' + usd(sp.real),
+          smBtn: st.smOpen ? 'Hide ASINs' : 'Show ' + sp.nabN + ' ASINs', smBtnBg: st.smOpen ? '#fff' : '#1f5e4a', smBtnColor: st.smOpen ? '#1f5e4a' : '#fff',
+          onSM: () => this.setState({ smOpen: !st.smOpen }),
+          smRows: sp.nab.map((o, i) => ({ n: i + 1, asin: o.asin, item: shortName(o.item), units: -o.q, usd: n2(-o.usd), when: [...o.when].sort().join(', ') || '—', loc: [...o.locs].join(', ') || '—', by: [...o.by].join(', ') })) }; })(),
       showLanes: lanes.length > 0,
       laneNote: lanes.length ? usd(laneV) + ' across ' + lanes.reduce((s, l) => s + l.ts.size, 0) + ' transships' : '',
       laneRows: lanes.map((l, i) => ({ n: i + 1, src: l.src, dests: [...l.dests].join(', ') || '—', ts: l.ts.size, units: l.units, usd: n2(l.usd), share: pct(laneV ? l.usd / laneV : 0), bar: Math.round((laneV ? l.usd / laneV : 0) * 100) + '%' })),

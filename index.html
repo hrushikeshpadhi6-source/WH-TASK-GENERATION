@@ -2353,6 +2353,12 @@ window.feedbackAdminClear=async function(){
       <p>Generate a professional inventory audit report with Excel & PDF output.</p>
       <span class="card-arrow">→</span>
     </div>
+    <div class="task-card" data-tool="ccneg" data-tool-label="Cycle Count Not Added Back" style="--card-color:#b91c1c" onclick="window.open('Cycle Count Not Added Back.html','_blank')">
+      <span class="card-icon" style="display:inline-block;animation:iconZoomSearch 2.5s ease-in-out infinite;">➖</span>
+      <h3>Cycle Count Not Added Back</h3>
+      <p>Upload the Inventory Audit (IHM Cycle Count) file → ASINs made negative, added back and still not added back.</p>
+      <span class="card-arrow">→</span>
+    </div>
 
     <div class="task-section-head" id="sec-labels"><span class="tsh-label">Labels &amp; Barcodes</span><span class="tsh-line"></span></div>
     <div class="task-card" data-tool="ysm" data-tool-label="YSM Barcode Task" style="--card-color:#1a7a4a" onclick="openTask('ysm')">
@@ -16601,7 +16607,7 @@ var MAINT_TOOLS = [
   ['locid','Location ID Maker'],['lateslam','Late Slam Calculator'],['voc','VOC Analysis'],['voc-rca','VOC RCA Builder'],['wh-loss-rca','WH Loss & Concession RCA'],['freezer-draw','Freezer Lucky Draw'],
   ['throughput','Throughput per Picking Hour'],['store-metrics','Store Metrics'],['raw-data','Raw Data Maker (whole tool)'],['raw-data-maker','Raw Data Maker · Daily'],['weekly-metrics','Raw Data Maker · Weekly'],['barometer-raw','Raw Data Maker · Barometer'],
   ['inventory-category','Inventory Category Analysis'],['manpower','Manpower Allocation Engine'],
-  ['expiry-manager','Expiry Manager'],['smart-stow','Smart Stowing'],['ib-forecast','Forecast vs Actual Analysis'],['deliverynote','Reverse Transshipment'],['totecheck','Tote vs Transshipment'],['biniol','Bin IOL'],
+  ['expiry-manager','Expiry Manager'],['smart-stow','Smart Stowing'],['ib-forecast','Forecast vs Actual Analysis'],['deliverynote','Reverse Transshipment'],['totecheck','Tote vs Transshipment'],['biniol','Bin IOL'],['ccneg','Cycle Count Not Added Back'],
   ['fast-moving','Fast Moving ASIN'],['inv-audit','Inventory Audit'],['top-performer','Top Performer'],
   ['barometer','Barometer'],['probable-lateslam','Probable Lateslam Checker'],
   ['feedback','Report & Suggest'],['contact','Support Desk']
@@ -23883,6 +23889,8 @@ window.TODAYFC=(function(){
      a:'Reverse Transshipment:\n1. Upload the tote file.\n2. Everything is auto-filled.\n3. Export the Delivery Note and Gate Pass together (Dark Store → FC / RDC).'},
     {id:'totecheck',label:'Tote vs Transshipment',k:['tote vs','not attached','forgot','attach tote','missing tote','tote check','transferTote','reversal tote'],
      a:'Tote vs Transshipment Checker:\n1. Open the Tote vs Transshipment card.\n2. Step 1 — upload the Real Time Inventory (TransferTote locations are used), or switch to Paste and enter tote IDs / ASINs.\n3. Step 2 — upload the transshipment export (TOTE_ID, ASIN, QUANTITY).\n4. Click Fetch & Match.\n\nYou see totes not attached to any transshipment, ASINs missing from a tote, and qty mismatches. Export Excel for the full list.'},
+    {id:'ccneg',label:'Cycle Count Not Added Back',k:['cycle count','not added back','made negative','ihm','inventory audit file','negative asin','cc negative'],
+     a:'Cycle Count Not Added Back:\n1. Open the Cycle Count Not Added Back card (Audits & Counts).\n2. Upload the Inventory Audit file (IHM Cycle Count). You can add more than one file.\n\nYou see how many ASINs were made negative, how many were added back and how many are still not added back, with units. Click a box for the ASIN list with time, location and user. Export Excel or Copy list.'},
     {id:'biniol',label:'Bin IOL',k:['bin iol','iol','live inventory','dmg bin','tscret','units in totes','inventory by location'],
      a:'Bin IOL:\n1. Open the Bin IOL card.\n2. Upload the Real Time Inventory file.\n\nYou see the store name, total live ASINs and units, and the split into totes, DMG bins, TSCRET bins, freezer, chiller and other bins. Click a row for its ASINs, or Export Bin IOL for Excel.'},
     {id:'upload',label:'File upload problems',k:['upload','file not','not loading','format','csv','column','error','wrong file'],

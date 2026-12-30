@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- DMS GUARD: login check + maintenance lock + activity log -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+  var TOOL_ID='ccneg', TOOL_LABEL='Cycle Count Not Added Back', ADMIN='hrushikeshpadhi6@gmail.com';
+  var cfg={apiKey:"AIzaSyBAKX9NbuCVI8V5-I_l0VrlgAtgV3fw2n0",authDomain:"hp-world-darkstore.firebaseapp.com",projectId:"hp-world-darkstore"};
+  var hid=false; try{ hid=(JSON.parse(localStorage.getItem('dms_hidden_tools')||'[]')||[]).indexOf(TOOL_ID)>-1; }catch(e){}
+  if(hid){ document.documentElement.style.visibility='hidden'; setTimeout(function(){ document.documentElement.style.visibility=''; },5000); }
+  function lock(msg){
+    document.documentElement.style.visibility='';
+    var go=function(){ if(document.getElementById('dms-lock')) return; var d=document.createElement('div'); d.id='dms-lock';
+      d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0f0e17;color:#e8e6ff;display:flex;align-items:center;justify-content:center;font-family:Syne,system-ui,sans-serif;padding:24px;';
+      d.innerHTML='<div style="max-width:420px;text-align:center;background:#1a1928;border:1px solid #2e2c45;border-radius:16px;padding:32px 28px;"><div style="font-size:40px;margin-bottom:10px;">🔧</div><div style="font-size:20px;font-weight:800;margin-bottom:8px;">'+TOOL_LABEL+' is under maintenance</div><div style="font-size:14px;color:#a8a6c8;line-height:1.5;margin-bottom:22px;">'+msg+'</div><a href="index.html" style="display:inline-block;padding:11px 22px;border-radius:10px;background:#10B981;color:#04130d;font-weight:800;text-decoration:none;">← Back to Home</a></div>';
+      document.body.appendChild(d); document.body.style.overflow='hidden'; };
+    if(document.body) go(); else document.addEventListener('DOMContentLoaded',go);
+  }
+  function unlock(){ document.documentElement.style.visibility=''; var d=document.getElementById('dms-lock'); if(d){ d.remove(); document.body.style.overflow=''; } }
+  if(!window.firebase){ unlock(); return; }
+  try{ if(!firebase.apps.length) firebase.initializeApp(cfg); }catch(e){ unlock(); return; }
+  var auth=firebase.auth(), db=firebase.firestore(), beat=null;
+  auth.onAuthStateChanged(function(u){
+    if(!u){ location.href='index.html'; return; }
+    var email=(u.email||'').toLowerCase(), isAdmin=email===ADMIN, full=false, hidden=[], myHid=[], myName='';
+    function check(){ if(!isAdmin && myHid.indexOf(TOOL_ID)>-1){ lock('This tool is not available for your account.'); return; } if(isAdmin||full){ unlock(); return; } if(hidden.indexOf(TOOL_ID)>-1) lock('Maintenance ongoing. Please check back later.'); else unlock(); }
+    function ping(){}
+    var logged=false;
+    function logOpen(){ if(logged) return; logged=true; try{
+      var ua=navigator.userAgent, dev=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Browser';
+      var nm=u.displayName||myName||email.split('@')[0];
+      try{ var lu=JSON.parse(localStorage.getItem('dstpro_user_info')||'{}'); if(lu&&lu.name&&!/^dms\s*pro$/i.test(lu.name)) nm=lu.name; }catch(e){}
+      new Image().src='https://script.google.com/macros/s/AKfycbwon0Yz0Lq7gkXs3KMAUGt0FUQxVPbPR-6_RoDdYQAeAObnL9VDYvloCzfkkcg9H5bsSw/exec?action=trackActivity&name='+encodeURIComponent(nm)+'&tool='+encodeURIComponent(TOOL_LABEL)+'&action='+encodeURIComponent('Opened')+'&ts='+encodeURIComponent(new Date().toISOString())+'&device='+encodeURIComponent(dev);
+    }catch(e){} }
+    db.collection('users').doc(u.uid).get().then(function(d){ var x=d.exists?d.data():{}; full=!!x.fullAccess; myHid=Array.isArray(x.hiddenTools)?x.hiddenTools:[]; if(x.name) myName=x.name; ping(); check(); logOpen(); }).catch(function(){ ping(); logOpen(); });
+    db.collection('app_settings').doc('tool_visibility').get().then(function(d){ hidden=(d.exists&&Array.isArray(d.data().hidden))?d.data().hidden:[]; try{ localStorage.setItem('dms_hidden_tools',JSON.stringify(hidden)); }catch(e){} check(); }).catch(function(){ unlock(); });
+    
+    
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var K='dms_session_date';
+  function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+  function valid(){try{var v=localStorage.getItem(K);return !!v && v===today();}catch(e){return true;}}
+  function kick(){try{localStorage.removeItem(K);}catch(e){}location.href='index.html';}
+  var framed=false; try{framed=window.self!==window.top;}catch(e){framed=true;}
+  if(framed) return;
+  if(!valid()){ kick(); return; }
+  var now=new Date(), b=new Date(now.getFullYear(),now.getMonth(),now.getDate(),23,59,59,0);
+  setTimeout(kick, Math.max(0,b.getTime()-now.getTime())+500);
+  window.addEventListener('storage', function(e){ if(e.key===K && !e.newValue){ kick(); } });
+})();
+</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cycle Count Not Added Back</title>
+<script>
+(function(){
+  function load(urls,test){ var i=0; (function next(){ if(test()||i>=urls.length) return; var s=document.createElement('script'); s.src=urls[i++]; s.async=true; s.onerror=next; s.onload=function(){ if(!test()) next(); }; document.head.appendChild(s); })(); }
+  load(["https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js","https://unpkg.com/papaparse@5.4.1/papaparse.min.js","https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"],function(){return !!window.Papa;});
+  load(["https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js","https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"],function(){return !!window.XLSX;});
+})();
+</script>
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  a{color:#4361ee;} a:hover{color:#1a1830;}
+  body{background:#e8ecf3;color:#11161c;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding:30px 28px 90px;}
+  .card{background:#fff;border:1px solid #d7dee6;border-radius:14px;padding:20px 22px;}
+  .lbl{font-size:11px;letter-spacing:.18em;font-weight:800;color:#5d6b7a;}
+  .seg{display:flex;gap:4px;background:#eef1f6;border-radius:9px;padding:4px;}
+  .seg button{flex:1;border:none;background:transparent;padding:8px 12px;border-radius:7px;font:700 12px inherit;font-family:inherit;color:#5d6b7a;cursor:pointer;}
+  .seg button.on{background:#fff;color:#11161c;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+  .drop{display:block;border:2px dashed #d7dee6;border-radius:12px;padding:22px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;}
+  .drop:hover,.drop.drag{border-color:#1a1830;background:#f7f8fb;}
+  .drop.ok{border-style:solid;border-color:#16a34a;background:#f0fdf4;}
+  textarea{width:100%;min-height:150px;border:1px solid #d7dee6;border-radius:10px;padding:12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;outline:none;color:#11161c;}
+  textarea:focus{border-color:#1a1830;}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:10px;border:none;font:800 13px inherit;font-family:inherit;cursor:pointer;letter-spacing:.3px;}
+  .btn-dark{background:#1a1830;color:#fff;} .btn-dark:hover{background:#11161c;}
+  .btn-line{background:#fff;color:#11161c;border:1.5px solid #d7dee6;} .btn-line:hover{border-color:#1a1830;}
+  .kpi{background:#fff;border:1px solid #d7dee6;border-radius:12px;padding:14px 16px;}
+  .kpi .v{font-size:26px;font-weight:800;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums;}
+  .kpi .k{font-size:11px;font-weight:700;color:#5d6b7a;letter-spacing:.08em;text-transform:uppercase;}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;}
+  .tab{border:1.5px solid #d7dee6;background:#fff;border-radius:30px;padding:8px 16px;font:700 12px inherit;font-family:inherit;cursor:pointer;color:#5d6b7a;display:inline-flex;gap:8px;align-items:center;}
+  .tab .n{background:#eef1f6;color:#11161c;border-radius:20px;padding:1px 8px;font-size:11px;}
+  .tab.on{background:#1a1830;border-color:#1a1830;color:#fff;} .tab.on .n{background:rgba(255,255,255,.18);color:#fff;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{position:sticky;top:0;background:#f3f5f9;text-align:left;padding:10px 12px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#5d6b7a;border-bottom:1px solid #d7dee6;white-space:nowrap;}
+  td{padding:9px 12px;border-bottom:1px solid #eef1f6;vertical-align:top;}
+  tr:hover td{background:#fafbfd;}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;}
+  .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:800;white-space:nowrap;}
+  .p-red{background:#fee2e2;color:#b91c1c;} .p-amb{background:#fef3c7;color:#92400e;} .p-grn{background:#dcfce7;color:#166534;} .p-blu{background:#e0e7ff;color:#3730a3;}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1.5px solid #fecaca;color:#b91c1c;border-radius:8px;padding:6px 10px;font:700 12px ui-monospace,Menlo,Consolas,monospace;}
+  .chip span{color:#5d6b7a;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:600;font-size:11px;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#11161c;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;display:none;z-index:99;}
+  .store{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:18px 24px;margin:18px 0 16px;}
+  .store .code{font-size:56px;font-weight:900;letter-spacing:1px;line-height:1;}
+  .store .nm{font-size:18px;font-weight:700;opacity:.85;}
+  .store .meta{font-size:12px;opacity:.7;margin-top:4px;}
+  .store .live{display:flex;gap:10px;flex-wrap:wrap;flex:1;justify-content:flex-end;}
+  .store .lv{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:10px 14px;min-width:108px;}
+  .store .lv .t{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.75;}
+  .store .lv .v{font-size:20px;font-weight:900;margin-top:2px;}
+  .store .lv .s{font-size:11px;opacity:.75;}
+  .age{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;}
+  .a1{background:#dcfce7;color:#166534;} .a2{background:#fef3c7;color:#92400e;} .a3{background:#ffedd5;color:#9a3412;} .a4{background:#fee2e2;color:#b91c1c;}
+  .schip{border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:6px 14px;font:800 13px inherit;font-family:inherit;cursor:pointer;}
+  .schip.on{background:#fff;color:#0f172a;border-color:#fff;}
+
+  .kc{cursor:pointer;transition:transform .15s,box-shadow .15s;} .kc:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(15,23,42,.08);}
+  .kc.on{outline:2.5px solid #1a1830;}
+  .neg{color:#b91c1c;font-weight:800;} .posv{color:#166534;font-weight:800;}
+</style>
+</head>
+<body>
+<div style="max-width:1320px;margin:0 auto;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #d7dee6;color:#5d6b7a;font-size:13px;font-weight:700;padding:8px 16px;border-radius:9px;text-decoration:none;margin-bottom:18px;white-space:nowrap;">← Back to dashboard</a>
+
+  <div style="border-bottom:2px solid #11161c;padding-bottom:16px;">
+    <p style="font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#5d6b7a;font-weight:700;margin:0 0 6px;">Audits &amp; Counts · Cycle Count</p>
+    <h1 style="font-size:26px;line-height:1.1;margin:0;font-weight:800;">Cycle Count Not Added Back</h1>
+    <p style="font-size:13px;color:#5d6b7a;margin:7px 0 0;max-width:760px;line-height:1.5;">Upload the Inventory Audit file (IHM Cycle Count). It finds every ASIN made negative, checks if the units were added back in the same file, and lists the ASINs still not added back.</p>
+  </div>
+
+  <div class="card" style="margin:18px 0 16px;">
+    <label id="d-inv" class="drop" for="f-inv">
+      <input type="file" id="f-inv" accept=".csv,.xlsx,.xls" multiple style="display:none;">
+      <div style="font-size:15px;font-weight:800;">Upload Inventory Audit file</div>
+      <div style="font-size:12px;color:#5d6b7a;margin-top:4px;">.csv / .xlsx · needs ASIN and Quantity (Timestamp, LocationId, User, Process used when there) · you can add more than one day</div>
+      <div id="s-inv" style="font-size:12px;font-weight:700;margin-top:10px;color:#9aa5b1;">Not uploaded</div>
+    </label>
+  </div>
+  <div id="store" class="store" style="display:none;"></div>
+
+  <div id="res" class="card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+      <div><div style="font-size:15px;font-weight:800;">Made negative vs added back</div><div id="sub" style="font-size:12px;color:#5d6b7a;margin-top:2px;"></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select id="f-day" onchange="render()" style="border:1.5px solid #d7dee6;border-radius:9px;padding:8px 10px;font:700 12px inherit;font-family:inherit;"></select>
+        <button class="btn btn-line" style="padding:8px 14px;font-size:12px;" onclick="copyList()">Copy list</button>
+        <button class="btn btn-dark" style="padding:8px 14px;font-size:12px;" onclick="exportX()">Export Excel</button>
+      </div>
+    </div>
+    <div id="kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;"></div>
+    <div id="hint" style="font-size:12px;color:#5d6b7a;margin:14px 0 6px;">Click a box to see its ASINs</div>
+    <div id="det"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+function $(id){return document.getElementById(id);}
+function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(function(){e.style.display='none';},2200);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function nk(s){return String(s).toLowerCase().replace(/[^a-z0-9]/g,'');}
+function pick(keys,names){for(var i=0;i<names.length;i++)for(var j=0;j<keys.length;j++)if(nk(keys[j])===names[i])return keys[j];return null;}
+function num(v){var n=parseFloat(String(v).replace(/,/g,''));return isNaN(n)?0:n;}
+function f0(v){return Math.round(v).toLocaleString('en-US');}
+function readFile(file,cb){
+  var ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){ if(!window.Papa) return cb(null,'CSV parser still loading, try again'); Papa.parse(file,{header:true,skipEmptyLines:true,complete:function(r){cb(r.data);},error:function(e){cb(null,e.message);}}); return; }
+  if(!window.XLSX) return cb(null,'Excel parser still loading, try again');
+  var fr=new FileReader(); fr.onload=function(){try{var wb=XLSX.read(fr.result,{type:'array',cellDates:true});cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false}));}catch(e){cb(null,e.message);}}; fr.readAsArrayBuffer(file);
+}
+function wireDrop(dropId,inputId,handler){
+  var d=$(dropId),i=$(inputId);
+  i.addEventListener('change',function(){if(i.files.length)handler(Array.prototype.slice.call(i.files));});
+  ['dragenter','dragover'].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.add('drag');});});
+  ['dragleave','drop'].forEach(function(ev){d.addEventListener(ev,function(e){e.preventDefault();d.classList.remove('drag');});});
+  d.addEventListener('drop',function(e){if(e.dataTransfer.files.length)handler(Array.prototype.slice.call(e.dataTransfer.files));});
+}
+var STORE_NAMES={QAA1:'MBZ City',QAA6:'Khalifa City',QAA7:'Al Raha',QDC6:'Qusais',QDG5:'Business Bay',QDD3:'Yas Mall',QDG8:'DIFC',QHA5:'Sharjah',QDH5:'Arjan'};
+function storeOf(v){ return String(v||'').trim().toUpperCase().replace(/_SS$/,''); }
+var ROWS=[], NAMES=[], CUR_STORE='', VIEW='nab', RES=null;
+
+// one row per movement
+function norm(rows){
+  var keys=Object.keys(rows[0]||{}), k={A:pick(keys,['asin','fnsku']),Q:pick(keys,['quantity','qty','adjustmentquantity','units','delta']),N:pick(keys,['producttitle','title','itemname','productname']),
+    L:pick(keys,['locationid','location','binid','bin']),T:pick(keys,['timestamp','eventtime','datetime','date','time','createdat']),U:pick(keys,['user','userid','login','associate','counter']),
+    P:pick(keys,['process','toolname','tool','processname']),W:pick(keys,['warehouseid','warehouse','store','storeid','site']),NT:pick(keys,['newtotalquantity','newquantity','newtotal'])};
+  if(!k.A||!k.Q) return {err:'Missing ASIN / Quantity column'};
+  var out=[];
+  rows.forEach(function(r){
+    var a=String(r[k.A]||'').trim(); if(!a) return;
+    var p=k.P?String(r[k.P]||''):'';
+    if(p && !/cycle|ihm|count|audit/i.test(p)) return;   // only cycle count movements
+    var q=num(r[k.Q]); if(!q) return;
+    out.push({a:a,q:q,n:k.N?String(r[k.N]||''):'',l:k.L?String(r[k.L]||'').replace(/^Bin:/i,'').trim():'',t:k.T?String(r[k.T]||'').trim():'',u:k.U?String(r[k.U]||'').trim():'',w:k.W?storeOf(r[k.W]):'',nt:k.NT?r[k.NT]:''});
+  });
+  return {rows:out};
+}
+function dayOf(t){ var m=String(t).match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0]; m=String(t).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?m[3]+'-'+('0'+m[1]).slice(-2)+'-'+('0'+m[2]).slice(-2):''; }
+
+function compute(rows){
+  // 1. a minus and a plus of the same units, same ASIN, same location, same second is a recount with no change: drop both
+  var pairs=0, used={}, idx={};
+  rows.forEach(function(r,i){ var key=r.w+'|'+r.a+'|'+r.l+'|'+r.t+'|'+Math.abs(r.q); (idx[key]=idx[key]||[]).push(i); });
+  Object.keys(idx).forEach(function(key){ var L=idx[key], neg=L.filter(function(i){return rows[i].q<0;}), pos=L.filter(function(i){return rows[i].q>0;});
+    var m=Math.min(neg.length,pos.length); for(var j=0;j<m;j++){ used[neg[j]]=1; used[pos[j]]=1; pairs++; } });
+  var mv=rows.filter(function(r,i){return !used[i];});
+  // 2. per store + ASIN: minus units, plus units, net
+  var G={};
+  mv.forEach(function(r){ var key=r.w+'|'+r.a, o=G[key]||(G[key]={w:r.w,a:r.a,n:r.n,neg:0,pos:0,ev:[],adds:[]});
+    if(!o.n&&r.n) o.n=r.n;
+    if(r.q<0){ o.neg+=r.q; o.ev.push(r); } else { o.pos+=r.q; o.adds.push(r); } });
+  var all=Object.keys(G).map(function(k){var o=G[k]; o.net=o.neg+o.pos; return o;});
+  var made=all.filter(function(o){return o.neg<0;});
+  var nab=made.filter(function(o){return o.net<0;}).sort(function(x,y){return x.net-y.net||x.a.localeCompare(y.a);});
+  var back=made.filter(function(o){return o.net>=0;}).sort(function(x,y){return x.neg-y.neg;});
+  var found=all.filter(function(o){return o.neg===0&&o.pos>0;}).sort(function(x,y){return y.pos-x.pos;});
+  var S=function(a,f){return a.reduce(function(s,o){return s+f(o);},0);};
+  return {pairs:pairs,moves:mv.length,made:made,nab:nab,back:back,found:found,
+    madeU:-S(made,function(o){return o.neg;}), nabU:-S(nab,function(o){return o.net;}), backU:-S(back,function(o){return o.neg;}), foundU:S(found,function(o){return o.pos;}),
+    asins:all.length};
+}
+
+function drawStore(stores){
+  var el=$('store'); if(!ROWS.length){ el.style.display='none'; return; }
+  var code=CUR_STORE||(stores.length===1?stores[0]:'ALL STORES'), nm=STORE_NAMES[code]||(code==='ALL STORES'?stores.length+' stores in file':'');
+  var h='<div><div class="code">'+esc(code)+'</div>'+(nm?'<div class="nm">'+esc(nm)+'</div>':'')+'<div class="meta">'+esc(NAMES.join(', '))+'</div>';
+  if(stores.length>1){ h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;"><button class="schip'+(CUR_STORE?'':' on')+'" onclick="pickStore(\'\')">All</button>'+stores.map(function(s){return '<button class="schip'+(CUR_STORE===s?' on':'')+'" onclick="pickStore(\''+esc(s)+'\')">'+esc(s)+'</button>';}).join('')+'</div>'; }
+  el.innerHTML=h+'</div>'; el.style.display='';
+}
+function pickStore(s){ CUR_STORE=s; render(); }
+function pickView(v){ VIEW=VIEW===v?'':v; render(); }
+
+function render(){
+  var stores={}, days={}; ROWS.forEach(function(r){ if(r.w) stores[r.w]=1; var d=dayOf(r.t); if(d) days[d]=1; });
+  stores=Object.keys(stores).sort(); days=Object.keys(days).sort();
+  var sel=$('f-day'), cur=sel.value;
+  sel.innerHTML='<option value="">All dates'+(days.length?' ('+days[0]+(days.length>1?' to '+days[days.length-1]:'')+')':'')+'</option>'+days.map(function(d){return '<option value="'+d+'"'+(d===cur?' selected':'')+'>'+d+'</option>';}).join('');
+  sel.style.display=days.length>1?'':'none';
+  var rows=ROWS.filter(function(r){ return (!CUR_STORE||r.w===CUR_STORE)&&(!sel.value||dayOf(r.t)===sel.value); });
+  drawStore(stores);
+  RES=compute(rows); var R=RES;
+  $('sub').textContent=f0(rows.length)+' cycle count rows · '+f0(R.asins)+' ASINs counted · '+f0(R.pairs)+' recount pairs with no change left out';
+  var box=function(v,c,t,big,s){ return '<div class="kc'+(VIEW===v?' on':'')+'" onclick="pickView(\''+v+'\')" style="border:1px solid #d7dee6;border-left:4px solid '+c+';border-radius:12px;padding:12px;background:'+(v==='nab'?'#fff5f5':'#fff')+';"><div style="font-size:11px;font-weight:800;color:'+c+';letter-spacing:.04em;">'+t+'</div><div style="font-size:24px;font-weight:900;margin-top:4px;">'+big+'</div><div style="font-size:12px;color:#5d6b7a;">'+s+'</div></div>'; };
+  $('kpi').innerHTML=
+    box('made','#334155','MADE NEGATIVE',f0(R.made.length)+' ASINs',f0(R.madeU)+' units')+
+    box('back','#16a34a','ADDED BACK',f0(R.back.length)+' ASINs',f0(R.backU)+' units, not counted')+
+    box('nab','#b91c1c','NOT ADDED BACK',f0(R.nab.length)+' ASINs',f0(R.nabU)+' units still minus')+
+    box('found','#2563eb','FOUND ONLY (PLUS)',f0(R.found.length)+' ASINs',f0(R.foundU)+' units');
+  drawDet();
+  $('res').style.display='';
+}
+function evTxt(list,sign){ return list.map(function(e){ return '<div style="white-space:nowrap;"><span class="'+(sign<0?'neg':'posv')+'">'+(e.q>0?'+':'')+e.q+'</span> <span class="mono" style="color:#5d6b7a;">'+esc(e.t||'')+'</span> <span class="mono">'+esc(e.l||'')+'</span>'+(e.u?' <span style="color:#5d6b7a;">'+esc(e.u)+'</span>':'')+'</div>'; }).join(''); }
+function drawDet(){
+  var R=RES, d=$('det'); if(!VIEW){ d.innerHTML=''; return; }
+  var map={made:['Made negative',R.made,'#334155'],back:['Made negative and added back',R.back,'#16a34a'],nab:['Made negative, not added back',R.nab,'#b91c1c'],found:['Found only (plus, no minus)',R.found,'#2563eb']}, m=map[VIEW], list=m[1];
+  if(!list.length){ d.innerHTML='<div style="font-size:13px;color:#5d6b7a;padding:8px 0;">No ASINs here.</div>'; return; }
+  var multi=!CUR_STORE&&Object.keys(list.reduce(function(s,o){s[o.w]=1;return s;},{})).length>1;
+  var h='<div style="font-size:13px;font-weight:800;margin-bottom:6px;color:'+m[2]+';">'+m[0]+' · '+list.length+' ASINs</div><div style="max-height:520px;overflow:auto;border:1px solid #e5e9ef;border-radius:10px;"><table><thead><tr><th>#</th>'+(multi?'<th>Store</th>':'')+'<th>ASIN</th><th>Item</th><th>Minus</th><th>Plus</th><th>Net</th><th>Made negative (time · location · user)</th><th>Added back</th></tr></thead><tbody>';
+  list.forEach(function(o,i){ h+='<tr><td class="mono" style="color:#8a8f98;">'+(i+1)+'</td>'+(multi?'<td class="mono">'+esc(o.w)+'</td>':'')+'<td class="mono" style="font-weight:700;">'+esc(o.a)+'</td><td style="max-width:300px;">'+esc(o.n.slice(0,80))+'</td><td class="neg">'+(o.neg||'')+'</td><td class="posv">'+(o.pos?'+'+o.pos:'')+'</td><td class="'+(o.net<0?'neg':'posv')+'">'+(o.net>0?'+':'')+o.net+'</td><td style="font-size:11.5px;">'+(evTxt(o.ev,-1)||'-')+'</td><td style="font-size:11.5px;">'+(evTxt(o.adds,1)||'-')+'</td></tr>'; });
+  d.innerHTML=h+'</tbody></table></div>';
+}
+function flat(list,label){ return list.map(function(o){ return {Status:label,Store:o.w,ASIN:o.a,Item:o.n,'Minus units':o.neg,'Plus units':o.pos,Net:o.net,
+  'Made negative on':o.ev.map(function(e){return e.t;}).join(', '),'Location (minus)':o.ev.map(function(e){return e.l;}).filter(Boolean).join(', '),'User (minus)':o.ev.map(function(e){return e.u;}).filter(Boolean).join(', '),
+  'Added back on':o.adds.map(function(e){return e.t;}).join(', '),'Location (plus)':o.adds.map(function(e){return e.l;}).filter(Boolean).join(', ')}; }); }
+function exportX(){
+  if(!RES||!window.XLSX){ toast('Upload the file first'); return; }
+  var R=RES, wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([
+    {Check:'Made negative',ASINs:R.made.length,Units:R.madeU},{Check:'Added back',ASINs:R.back.length,Units:R.backU},
+    {Check:'Not added back',ASINs:R.nab.length,Units:R.nabU},{Check:'Found only (plus)',ASINs:R.found.length,Units:R.foundU}]),'Summary');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(R.nab,'Not added back')),'Not added back');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(R.back,'Added back')),'Added back');
+  if(R.found.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat(R.found,'Found only')),'Found only');
+  XLSX.writeFile(wb,'Cycle_Count_Not_Added_Back_'+(CUR_STORE||'All')+'_'+($('f-day').value||new Date().toISOString().slice(0,10))+'.xlsx');
+}
+function copyList(){
+  if(!RES){ toast('Upload the file first'); return; }
+  var t='ASIN\tItem\tUnits\tMade negative on\tLocation\tUser\n'+RES.nab.map(function(o){return [o.a,o.n,-o.net,o.ev.map(function(e){return e.t;}).join(', '),o.ev.map(function(e){return e.l;}).join(', '),o.ev.map(function(e){return e.u;}).join(', ')].join('\t');}).join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Not added back list copied');},function(){toast('Copy not allowed here, use Export Excel');});
+}
+wireDrop('d-inv','f-inv',function(files){
+  ROWS=[]; NAMES=[]; var left=files.length, bad=[];
+  $('s-inv').textContent='Reading '+files.length+' file(s)…'; $('s-inv').style.color='#9aa5b1';
+  files.forEach(function(f){ readFile(f,function(rows,err){
+    if(rows){ var n=norm(rows); if(n.err) bad.push(f.name+': '+n.err); else { ROWS=ROWS.concat(n.rows); NAMES.push(f.name); } } else bad.push(f.name+': '+err);
+    if(--left) return;
+    if(!ROWS.length){ $('s-inv').textContent=bad.join(' · ')||'No cycle count rows found'; $('s-inv').style.color='#b91c1c'; return; }
+    var st={}; ROWS.forEach(function(r){ if(r.w) st[r.w]=1; }); st=Object.keys(st);
+    CUR_STORE=st.length===1?st[0]:''; VIEW='';
+    $('d-inv').classList.add('ok'); $('s-inv').style.color='#166534';
+    $('s-inv').textContent='✓ '+NAMES.join(', ')+' · '+f0(ROWS.length)+' rows'+(st.length?' · '+st.sort().join(', '):'')+(bad.length?' · skipped: '+bad.join(' · '):'');
+    $('f-day').value=''; render();
+  }); });
+});
+</script>
+</body>
+</html>
