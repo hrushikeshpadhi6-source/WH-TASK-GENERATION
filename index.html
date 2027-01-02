@@ -15493,7 +15493,7 @@ function vocRenderStoreCards(curr, storeFilter) {
   var currWkNum = currWkMatch ? parseInt(currWkMatch[1], 10) : null;
   function getStoreWeekCount(store, offset) {
     if (vocPeriod === 'week' && currWkNum !== null) {
-      var tw = currWkNum - offset; if (tw < 1) tw += 52;
+      var tw = currWkNum - offset; if (tw < 1) tw += vocISOWeek(new Date(parseInt(vocSelectedWeek, 10) - 1, 11, 28)).week; // last year can have 52 or 53 weeks
       return vocDedup(vocRawData.filter(function(r) {
         if (r.store !== store) return false;
         if (r.week) return parseInt(r.week, 10) === tw;
@@ -22824,7 +22824,7 @@ window.FVA=(function(){
   function ymdK(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   function addD(k,n){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()+n); return ymdK(d); }
   function wkStart(k){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()-d.getDay()); return ymdK(d); } // weeks run Sunday to Saturday
-  function wkNo(start){ var end=new Date(addD(start,6)+'T12:00:00'), j=new Date(end.getFullYear(),0,1,12); j.setDate(j.getDate()-j.getDay()); return Math.round((new Date(start+'T12:00:00')-j)/(7*864e5))+1; }
+  function wkNo(start){ var t=new Date(addD(start,4)+'T12:00:00'); return Math.floor(Math.round((t-new Date(t.getFullYear(),0,1,12))/864e5)/7)+1; } // Amazon weeks: Sunday to Saturday, week 1 = the week whose Thursday is in the new year (Wk53 = 27 Dec 2026 to 02 Jan 2027, Wk1 = 03 Jan 2027)
   function pd(k){ return new Date(k+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}); }
   function periodDays(mode,key){
     if(mode==='day') return [key];
@@ -23174,7 +23174,7 @@ window.FCLIB=(function(){
       chooseKeep({kind:kind, all:dates, week:weekDates, weekEnd:weekEnd, stores:Object.keys(nStores).length, kept:kept, bad:bad}, function(mode){
         if(!mode){ say('Upload cancelled.'); return; }
         var use=mode==='week'?weekDates:dates;
-        if(!use.length){ say('Nothing to save for this week in the file.','#92400e'); return; }
+        if(!use.length){ say('Nothing to save: the file name says Wk'+weekNo(sundayOf(lastWs))+' ('+pretty(lastWs)+' to '+pretty(weekEnd)+') but the dates in the file are '+pretty(dates[0])+' to '+pretty(dates[dates.length-1])+'. Check the week in the file name and the year in the date row.','#92400e'); return; }
         save(kind, acc, use, names.join(', '), say, mode==='week'?{weekStart:lastWs, weekEnd:weekEnd}:null);
       });
       }
@@ -23183,7 +23183,8 @@ window.FCLIB=(function(){
   // ── Saved weeks overview (read on demand: one read per saved day) ──
   var WK_OPEN=false, WK_HTML='';
   function sundayOf(k){ var d=new Date(k+'T12:00:00'); d.setDate(d.getDate()-d.getDay()); return ymdOf(d); }
-  function weekNo(start){ var end=new Date(addDaysK(start,6)+'T12:00:00'), j=new Date(end.getFullYear(),0,1,12); j.setDate(j.getDate()-j.getDay()); return Math.round((new Date(start+'T12:00:00')-j)/(7*864e5))+1; }
+  // Amazon weeks: Sunday to Saturday, week 1 = the week whose Thursday is in the new year (Wk53 = 27 Dec 2026 to 02 Jan 2027, Wk1 = 03 Jan 2027)
+  function weekNo(start){ var t=new Date(addDaysK(start,4)+'T12:00:00'); return Math.floor(Math.round((t-new Date(t.getFullYear(),0,1,12))/864e5)/7)+1; }
   function shortD(k){ return new Date(k+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}); }
   function weeks(){
     WK_OPEN=!WK_OPEN; var box=$('fclib-weeks'); if(!box) return;
@@ -23240,11 +23241,11 @@ window.FCLIB=(function(){
     document.body.appendChild(m);
   }
   // Week start of the uploaded file. Uses "Wk 48" / "Wk48" in the file name (weeks start Sunday,
-  // week 1 = the week that holds 1 Jan, so Wk48 2026 = 22 Nov 2026). Falls back to the first date in the file.
+  // week 1 = the week whose Thursday is in the new year, so Wk48 2026 = 22 Nov 2026 and Wk1 2027 = 03 Jan 2027). Falls back to the first date in the file.
   function fileWeekStart(name, firstDate){
     var m=String(name||'').match(/w(?:ee)?k[\s_\-]*(\d{1,2})(?!\d)/i); if(!m||!firstDate) return firstDate;
     var wk=parseInt(m[1],10), y0=parseInt(firstDate.slice(0,4),10), best='', bestGap=Infinity;
-    [y0-1,y0,y0+1].forEach(function(y){ var d=new Date(y,0,1); while(d.getDay()!==0) d.setDate(d.getDate()-1); d.setDate(d.getDate()+(wk-1)*7);
+    [y0-1,y0,y0+1].forEach(function(y){ var d=new Date(y,0,1); while(d.getDay()!==4) d.setDate(d.getDate()+1); d.setDate(d.getDate()-4+(wk-1)*7);
       var k=ymdOf(d), gap=Math.abs(new Date(k+'T12:00:00')-new Date(firstDate+'T12:00:00')); if(gap<bestGap){ bestGap=gap; best=k; } });
     // only trust it when it lands within 8 weeks of the file's first date
     return bestGap<=56*864e5 ? best : firstDate;
